@@ -2,7 +2,7 @@
 
 ### C - Create (Создать пользователя)
 # id не передаем, база данных создаст его сама.
-POST {{host}}/users
+POST {{host}}/test/users
 Content-Type: application/json
 
 {

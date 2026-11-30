@@ -1,7 +1,7 @@
 @host = http://localhost:3000
 
 ### C - Create (Создать рабочее время для врача)
-POST {{host}}/schedules
+POST {{host}}/test/schedules
 Content-Type: application/json
 
 {

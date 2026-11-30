@@ -1,12 +1,12 @@
 @host = http://localhost:3000
 
 ### C - Create (Записать пациента)
-POST {{host}}/appointments
+POST {{host}}/test/appointments
 Content-Type: application/json
 
 {
-  "doctor_id": 2,
-  "client_id": 2,
+  "doctor_id": 1,
+  "client_id": 1,
   "visit_at": "2026-11-01T10:00:00.000Z",
   "status": "booked"
 }
