@@ -1,7 +1,7 @@
 @host = http://localhost:3000
 
 ### C - Create (Создать врача)
-POST {{host}}/test/doctors
+POST {{host}}/doctors
 Content-Type: application/json
 
 {
