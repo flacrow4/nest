@@ -1,5 +1,5 @@
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
+import { AppModule } from './app.module.js';
 import { Catch, ExceptionFilter, ArgumentsHost, HttpException } from '@nestjs/common';
 
 @Catch(HttpException)
@@ -26,4 +26,5 @@ async function bootstrap() {
   app.useGlobalFilters(new HttpExceptionFilter());
   await app.listen(process.env.PORT ?? 3000);
 }
-bootstrap();
+
+void bootstrap(); // <--- Исправлена ошибка no-floating-promises

@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { DoctorService } from './doctor.service';
-import { DoctorController } from './doctor.controller';
-import { Doctor } from './doctor.entity';
+import { DoctorService } from './doctor.service.js';
+import { DoctorController } from './doctor.controller.js';
+import { Doctor } from './doctor.entity.js';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Doctor])],

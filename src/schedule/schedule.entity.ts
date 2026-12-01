@@ -1,5 +1,4 @@
 import { Entity, Column, PrimaryGeneratedColumn, ManyToOne, JoinColumn } from 'typeorm';
-import { Doctor } from '../doctor/doctor.entity';
 
 @Entity('schedule')
 export class Schedule {
@@ -7,7 +6,8 @@ export class Schedule {
   @Column() doctor_id: number;
   @Column({ type: 'timestamp' }) work_schedule: Date;
 
-  @ManyToOne(() => Doctor, (doctor) => doctor.schedules)
+  // НЕТ импорта Doctor
+  @ManyToOne('Doctor', 'schedules')
   @JoinColumn({ name: 'doctor_id' })
-  doctor: Doctor;
+  doctor: any;
 }

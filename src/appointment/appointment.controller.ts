@@ -1,108 +1,32 @@
-import { Injectable, BadRequestException, NotFoundException, ConflictException, InternalServerErrorException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
-import { Appointment } from './appointment.entity';
-import { Doctor } from '../doctor/doctor.entity';
-import { User } from '../users/user.entity';
-import { Schedule } from '../schedule/schedule.entity';
+import { Controller, Get, Post, Body, Param, Patch, Delete } from '@nestjs/common';
+import { AppointmentService } from './appointment.service.js';
 
-@Injectable()
-export class AppointmentService {
-  constructor(
-    @InjectRepository(Appointment) public repo: Repository<Appointment>,
-    @InjectRepository(Doctor) private doctorRepo: Repository<Doctor>,
-    @InjectRepository(User) private userRepo: Repository<User>,
-    @InjectRepository(Schedule) private scheduleRepo: Repository<Schedule>,
-  ) {}
+@Controller('appointments')
+export class AppointmentController {
+  constructor(private readonly appointmentService: AppointmentService) {}
 
-  async create(data: any) {
-    const { doctor_id, client_id, visit_at } = data;
-
-    // 1. Проверка обязательных полей
-    if (doctor_id === undefined || client_id === undefined || !visit_at) {
-      throw new BadRequestException('Необходимо передать doctor_id, client_id и visit_at');
-    }
-
-    const visitDate = new Date(visit_at);
-
-    const doctor = await this.doctorRepo.findOneBy({ id: doctor_id });
-    if (!doctor) throw new NotFoundException('Врач не найден');
-
-    const patient = await this.userRepo.findOneBy({ id: client_id });
-    if (!patient) throw new NotFoundException('Пациент не найден');
-
-    // Строгая проверка: врач ДОЛЖЕН работать именно в это время
-    const schedule = await this.scheduleRepo.findOne({
-      where: { doctor_id, work_schedule: visitDate }
-    });
-    if (!schedule) {
-      throw new BadRequestException('Врач не работает в это время (нет графика в schedule)');
-    }
-
-    const doctorBusy = await this.repo.findOne({ where: { doctor_id, visit_at: visitDate } });
-    if (doctorBusy) throw new ConflictException('Врач уже занят в это время');
-
-    const patientBusy = await this.repo.findOne({ where: { client_id, visit_at: visitDate } });
-    if (patientBusy) throw new ConflictException('Пациент уже записан в это время');
-
-    const doctorsInCabinet = await this.doctorRepo.findBy({ cabinet: doctor.cabinet });
-    const doctorIdsInCabinet = doctorsInCabinet.map(d => d.id);
-
-    if (doctorIdsInCabinet.length > 0) {
-      const cabinetBusy = await this.repo.findOne({ where: { doctor_id: In(doctorIdsInCabinet), visit_at: visitDate } });
-      if (cabinetBusy) throw new ConflictException('Кабинет занят другим врачом');
-    }
-
-    try {
-      return { success: true, data: await this.repo.save(this.repo.create(data)) };
-    } catch (error) {
-      console.error('Критическая ошибка при сохранении записи:', error);
-      throw new InternalServerErrorException('Не удалось сохранить запись');
-    }
+  @Post()
+  async create(@Body() createAppointmentDto: any) {
+    return await this.appointmentService.create(createAppointmentDto);
   }
 
+  @Get()
   async findAll() {
-    try {
-      return { success: true, data: await this.repo.find({ relations: { doctor: true, patient: true } }) };
-    } catch (error) {
-      throw new InternalServerErrorException('Не удалось получить записи');
-    }
+    return await this.appointmentService.findAll();
   }
 
-  async findOne(id: number) {
-    if (isNaN(id) || id < 1) throw new BadRequestException('ID должен быть положительным числом');
-    try {
-      const appointment = await this.repo.findOne({ where: { id }, relations: { doctor: true, patient: true } });
-      if (!appointment) throw new NotFoundException('Запись не найдена');
-      return { success: true, data: appointment };
-    } catch (error) {
-      if (error instanceof NotFoundException) throw error;
-      throw new InternalServerErrorException('Сбой сервера при поиске');
-    }
+  @Get(':id')
+  async findOne(@Param('id') id: string) {
+    return await this.appointmentService.findOne(+id);
   }
 
-  async update(id: number, updateData: any) {
-    if (isNaN(id) || id < 1) throw new BadRequestException('ID должен быть положительным числом');
-    try {
-      const appointment = await this.repo.findOneBy({ id });
-      if (!appointment) throw new NotFoundException('Запись не найдена');
-      Object.assign(appointment, updateData);
-      return { success: true, data: await this.repo.save(appointment) };
-    } catch (error) {
-      if (error instanceof NotFoundException) throw error;
-      throw new InternalServerErrorException('Не удалось обновить запись');
-    }
+  @Patch(':id')
+  async update(@Param('id') id: string, @Body() updateData: any) {
+    return await this.appointmentService.update(+id, updateData);
   }
 
-  async remove(id: number) {
-    if (isNaN(id) || id < 1) throw new BadRequestException('ID должен быть положительным числом');
-    try {
-      const result = await this.repo.delete(id);
-      if (result.affected === 0) throw new NotFoundException('Запись не найдена');
-      return { success: true, data: { message: 'Запись удалена' } };
-    } catch (error) {
-      if (error instanceof NotFoundException) throw error;
-      throw new InternalServerErrorException('Не удалось удалить запись');
-    }
+  @Delete(':id')
+  async remove(@Param('id') id: string) {
+    return await this.appointmentService.remove(+id);
   }
 }

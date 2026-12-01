@@ -1,5 +1,4 @@
 import { Entity, Column, PrimaryGeneratedColumn, OneToMany } from 'typeorm';
-import { Appointment } from '../appointment/appointment.entity';
 
 @Entity('user')
 export class User {
@@ -7,9 +6,10 @@ export class User {
   @Column() firstname: string;
   @Column() lastname: string;
   @Column() age: number;
-  @Column({ length: 12 }) policy: string; // Полис
+  @Column({ length: 12 }) policy: string;
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' }) created_at: Date;
 
-  @OneToMany(() => Appointment, (appointment) => appointment.patient)
-  appointments: Appointment[];
+  // НЕТ импорта Appointment
+  @OneToMany('Appointment', 'patient')
+  appointments: any[];
 }

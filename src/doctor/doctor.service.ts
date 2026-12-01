@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Doctor } from './doctor.entity';
+import { Doctor } from '../doctor/doctor.entity.js';
 
 @Injectable()
 export class DoctorService {
@@ -32,7 +32,7 @@ export class DoctorService {
     this.validateData(data);
     try {
       return { success: true, data: await this.repo.save(this.repo.create(data)) };
-    } catch (error) {
+    } catch {
       throw new InternalServerErrorException('Не удалось создать врача');
     }
   }
@@ -40,7 +40,7 @@ export class DoctorService {
   async findAll() {
     try {
       return { success: true, data: await this.repo.find() };
-    } catch (error) {
+    } catch {
       throw new InternalServerErrorException('Не удалось получить врачей');
     }
   }
@@ -63,7 +63,7 @@ export class DoctorService {
       const doctor = await this.repo.findOneBy({ id });
       if (!doctor) throw new NotFoundException('Врач не найден');
 
-      const dataToValidate = { ...doctor, ...updateData };
+      const dataToValidate = Object.assign({}, doctor, updateData);
       this.validateData(dataToValidate);
 
       Object.assign(doctor, updateData);

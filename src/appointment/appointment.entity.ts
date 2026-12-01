@@ -1,6 +1,4 @@
 import { Entity, Column, PrimaryGeneratedColumn, ManyToOne, JoinColumn } from 'typeorm';
-import { Doctor } from '../doctor/doctor.entity';
-import { User } from '../users/user.entity';
 
 @Entity('appointment')
 export class Appointment {
@@ -8,13 +6,14 @@ export class Appointment {
   @Column() doctor_id: number;
   @Column() client_id: number;
   @Column({ type: 'timestamp' }) visit_at: Date;
-  @Column({ default: 'booked' }) status: string; // Новое поле
+  @Column({ default: 'booked' }) status: string;
 
-  @ManyToOne(() => Doctor, (doctor) => doctor.appointments)
+  // Обратите внимание: НЕТ импорта Doctor и User. Используются строки 'Doctor' и 'User'
+  @ManyToOne('Doctor', 'appointments')
   @JoinColumn({ name: 'doctor_id' })
-  doctor: Doctor;
+  doctor: any;
 
-  @ManyToOne(() => User, (user) => user.appointments)
+  @ManyToOne('User', 'appointments')
   @JoinColumn({ name: 'client_id' })
-  patient: User;
+  patient: any;
 }

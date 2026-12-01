@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Body, Param, Patch, Delete } from '@nestjs/common';
-import { DoctorService } from './doctor.service';
+import { DoctorService } from './doctor.service.js';
 
 @Controller('doctors')
 export class DoctorController {

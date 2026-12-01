@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
-import * as request from 'supertest';
-import { AppModule } from '../src/app.module';
+import request from 'supertest'; // <--- ИСПРАВЛЕН ИМПОРТ
+import { AppModule } from '../src/app.module.js';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication;
@@ -19,9 +19,9 @@ describe('AppController (e2e)', () => {
     await app.close();
   });
 
-  it('/users (GET) - приложение запускается и отвечает', () => {
+  it('/users (GET) - приложение запускается', () => {
     return request(app.getHttpServer())
       .get('/users')
-      .expect(200); // Ожидаем 200 OK (список пользователей)
+      .expect(200);
   });
 });

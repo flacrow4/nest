@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User } from './user.entity';
+import { User } from './user.entity.js'; // <--- Правильный импорт User
 
 @Injectable()
 export class UsersService {
@@ -34,7 +34,7 @@ export class UsersService {
     try {
       createUserDto.age = Number(createUserDto.age);
       return { success: true, data: await this.repo.save(this.repo.create(createUserDto)) };
-    } catch (error) {
+    } catch {
       throw new InternalServerErrorException('Не удалось сохранить пользователя из-за сбоя сервера');
     }
   }
@@ -42,7 +42,7 @@ export class UsersService {
   async findAll() {
     try {
       return { success: true, data: await this.repo.find() };
-    } catch (error) {
+    } catch {
       throw new InternalServerErrorException('Не удалось получить список пользователей');
     }
   }
@@ -65,7 +65,7 @@ export class UsersService {
       const user = await this.repo.findOneBy({ id });
       if (!user) throw new NotFoundException('Пользователь не найден');
 
-      const dataToValidate = { ...user, ...updateData };
+      const dataToValidate = Object.assign({}, user, updateData);
       this.validateData(dataToValidate);
 
       if (updateData.age !== undefined) updateData.age = Number(updateData.age);

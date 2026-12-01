@@ -1,6 +1,4 @@
 import { Entity, Column, PrimaryGeneratedColumn, OneToMany } from 'typeorm';
-import { Schedule } from '../schedule/schedule.entity';
-import { Appointment } from '../appointment/appointment.entity';
 
 @Entity('doctor')
 export class Doctor {
@@ -10,9 +8,10 @@ export class Doctor {
   @Column() specialization: string;
   @Column() cabinet: string;
 
-  @OneToMany(() => Schedule, (schedule) => schedule.doctor)
-  schedules: Schedule[];
+  // НЕТ импорта Schedule и Appointment
+  @OneToMany('Schedule', 'doctor')
+  schedules: any[];
 
-  @OneToMany(() => Appointment, (appointment) => appointment.doctor)
-  appointments: Appointment[];
+  @OneToMany('Appointment', 'doctor')
+  appointments: any[];
 }

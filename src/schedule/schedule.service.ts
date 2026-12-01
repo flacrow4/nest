@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, ConflictException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Schedule } from './schedule.entity';
+import { Schedule } from './schedule.entity.js'; // <--- Правильный импорт Schedule
 
 @Injectable()
 export class ScheduleService {
@@ -18,7 +18,7 @@ export class ScheduleService {
 
       return { success: true, data: await this.repo.save(this.repo.create(data)) };
     } catch (error) {
-      if (error instanceof ConflictException || error instanceof BadRequestException) throw error;
+      if (error instanceof ConflictException) throw error;
       throw new InternalServerErrorException('Не удалось создать график');
     }
   }
@@ -26,7 +26,7 @@ export class ScheduleService {
   async findAll() {
     try {
       return { success: true, data: await this.repo.find({ relations: { doctor: true } }) };
-    } catch (error) {
+    } catch {
       throw new InternalServerErrorException('Не удалось получить графики');
     }
   }

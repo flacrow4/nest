@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Body, Param, Delete } from '@nestjs/common';
-import { ScheduleService } from './schedule.service';
+import { ScheduleService } from './schedule.service.js';
 
 @Controller('schedules')
 export class ScheduleController {
@@ -16,9 +16,7 @@ export class ScheduleController {
   }
 
   @Delete(':id')
-  async remove(@Param('id') id: string) {
-    // Если вы добавите метод remove в сервис расписания, контроллер будет выглядеть так.
-    // Если нет — можно оставить как есть или удалить этот метод.
+  async remove(@Param('id') _id: string) { // <--- Исправлено
     return { success: true, message: 'Удаление пока не реализовано в сервисе' };
   }
 }

@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AppointmentService } from './appointment.service';
-import { AppointmentController } from './appointment.controller';
-import { Appointment } from './appointment.entity';
-import { Doctor } from '../doctor/doctor.entity';
-import { User } from '../users/user.entity';
-import { Schedule } from '../schedule/schedule.entity';
+import { AppointmentService } from './appointment.service.js';
+import { AppointmentController } from './appointment.controller.js';
+import { Appointment } from './appointment.entity.js';
+import { Doctor } from '../doctor/doctor.entity.js';
+import { User } from '../users/user.entity.js';
+import { Schedule } from '../schedule/schedule.entity.js';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Appointment, Doctor, User, Schedule])], // Все 4 сущности

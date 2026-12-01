@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ScheduleService } from './schedule.service';
-import { ScheduleController } from './schedule.controller';
-import { Schedule } from './schedule.entity';
-import { Doctor } from '../doctor/doctor.entity'; // <--- Добавлен импорт
+import { ScheduleService } from './schedule.service.js';
+import { ScheduleController } from './schedule.controller.js';
+import { Schedule } from './schedule.entity.js';
+import { Doctor } from '../doctor/doctor.entity.js'; // <--- Добавлен импорт
 
 @Module({
   imports: [TypeOrmModule.forFeature([Schedule, Doctor])], // <--- Добавлен Doctor
