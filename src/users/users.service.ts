@@ -24,6 +24,10 @@ export class UsersService {
       throw new BadRequestException('Возраст должен быть в диапазоне от 0 до 150');
     }
 
+    if (data.phone !== undefined && data.phone !== null && (typeof data.phone !== 'string' || !/^\+?[0-9() -]{7,30}$/.test(data.phone.trim()))) {
+      throw new BadRequestException('Телефон должен содержать от 7 до 30 символов и допустимые символы номера');
+    }
+
     if (!data.policy || !/^\d{12}$/.test(data.policy)) {
       throw new BadRequestException('Полис ОМС должен состоять ровно из 12 цифр');
     }

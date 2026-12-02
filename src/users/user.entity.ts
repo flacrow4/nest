@@ -7,6 +7,7 @@ export class User {
   @Column() lastname: string;
   @Column() age: number;
   @Column({ length: 12 }) policy: string;
+  @Column({ type: 'varchar', length: 30, nullable: true }) phone: string | null;
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' }) created_at: Date;
 
   // НЕТ импорта Appointment

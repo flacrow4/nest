@@ -1,0 +1,27 @@
+@host = http://localhost:3000
+
+### Создать менеджера
+POST {{host}}/admin-users
+Content-Type: application/json
+
+{
+  "firstname": "Анна",
+  "lastname": "Иванова"
+}
+
+### Получить всех менеджеров
+GET {{host}}/admin-users
+
+### Получить менеджера по ID
+GET {{host}}/admin-users/1
+
+### Изменить имя или фамилию менеджера
+PATCH {{host}}/admin-users/1
+Content-Type: application/json
+
+{
+  "firstname": "Анна"
+}
+
+### Удалить менеджера
+DELETE {{host}}/admin-users/1

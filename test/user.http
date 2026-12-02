@@ -9,7 +9,8 @@ Content-Type: application/json
   "firstname": "Сергей",
   "lastname": "Димов",
   "policy": "224388996667",
-  "age": 34
+  "age": 34,
+  "phone": "+37120000000"
 }
 
 ### L - List (Получить всех)

@@ -25,6 +25,11 @@ export class AppointmentController {
     return await this.appointmentService.update(+id, updateData);
   }
 
+  @Patch(':id/manager')
+  async updateManagerDetails(@Param('id') id: string, @Body() data: any) {
+    return await this.appointmentService.updateManagerDetails(+id, data);
+  }
+
   @Delete(':id')
   async remove(@Param('id') id: string) {
     return await this.appointmentService.remove(+id);

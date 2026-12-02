@@ -8,6 +8,7 @@ import { UsersModule } from './users/users.module.js';
 import { DoctorModule } from './doctor/doctor.module.js';
 import { ScheduleModule } from './schedule/schedule.module.js';
 import { AppointmentModule } from './appointment/appointment.module.js';
+import { AdminUserModule } from './admin_user/admin_user.module.js';
 
 // Получаем __dirname для ESM
 const __filename = fileURLToPath(import.meta.url);
@@ -32,6 +33,7 @@ dotenv.config();
     DoctorModule,
     ScheduleModule,
     AppointmentModule,
+    AdminUserModule,
   ],
 })
 export class AppModule {}
