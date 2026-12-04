@@ -1,20 +1,29 @@
 @host = http://localhost:3000
 
-### Создать запись пациента
+### Создать запись: обязательно указываем менеджера, оформившего приём
 POST {{host}}/appointments
 Content-Type: application/json
 
 {
   "doctor_id": 1,
   "client_id": 1,
+  "admin_user_id": 1,
   "visit_at": "2026-12-10T10:00:00.000Z",
   "status": "booked"
 }
 
-### Получить все записи
+### Все записи: врач, пациент и менеджер возвращаются вместе
 GET {{host}}/appointments
 
-### Назначить менеджера и записать результат звонка
+### Фильтр по врачу / пациенту / менеджеру / дате
+GET {{host}}/appointments?doctor_id=1&date=2026-12-10
+###
+GET {{host}}/appointments?admin_user_id=1
+
+### Получить полную карточку конкретной записи
+GET {{host}}/appointments/1
+
+### Менеджер связался с пациентом и получил подтверждение
 PATCH {{host}}/appointments/1/manager
 Content-Type: application/json
 
@@ -35,7 +44,17 @@ Content-Type: application/json
   "manager_note": "Повторить звонок позже"
 }
 
-### Перенести запись (например, из-за болезни врача)
+### Пациент отказался: запись получает cancelled, остаётся в истории
+PATCH {{host}}/appointments/1/manager
+Content-Type: application/json
+
+{
+  "client_confirmed": false,
+  "contact_status": "contacted",
+  "manager_note": "Пациент отказался от записи"
+}
+
+### Перенос записи на другой свободный слот
 PATCH {{host}}/appointments/1/manager
 Content-Type: application/json
 
@@ -45,10 +64,11 @@ Content-Type: application/json
   "manager_note": "Пациент согласовал новое время"
 }
 
-### Обновить статус записи (статусы проекта не меняются)
+### Отменить запись без удаления истории
 PATCH {{host}}/appointments/1
 Content-Type: application/json
 
-{
-  "status": "booked"
-}
+{ "status": "cancelled" }
+
+### Полностью удалить запись из базы (необратимо)
+DELETE {{host}}/appointments/1

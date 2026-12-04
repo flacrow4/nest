@@ -5,8 +5,13 @@ import { AdminUserService } from './admin_user.service.js';
 export class AdminUserController {
   constructor(private readonly adminUserService: AdminUserService) {}
 
+  @Post('login')
+  login(@Body() data: { email: string; password: string }) {
+    return this.adminUserService.login(data);
+  }
+
   @Post()
-  create(@Body() data: { firstname: string; lastname: string }) {
+  create(@Body() data: { firstname: string; lastname: string; email: string; password: string }) {
     return this.adminUserService.create(data);
   }
 

@@ -5,6 +5,8 @@ export class AdminUser {
   @PrimaryGeneratedColumn() id: number;
   @Column({ length: 255 }) firstname: string;
   @Column({ length: 255 }) lastname: string;
+  @Column({ type: 'varchar', length: 320 }) email: string;
+  @Column({ type: 'varchar', length: 255, select: false }) password_hash: string;
 
   @OneToMany('Appointment', 'manager')
   appointments: any[];

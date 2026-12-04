@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import { HttpException, Injectable, BadRequestException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Doctor } from '../doctor/doctor.entity.js';
@@ -29,60 +29,95 @@ export class DoctorService {
   }
 
   async create(data: any) {
-    this.validateData(data);
     try {
-      return { success: true, data: await this.repo.save(this.repo.create(data)) };
-    } catch {
-      throw new InternalServerErrorException('Не удалось создать врача');
+      this.validateData(data);
+      try {
+        data.cabinet = String(Number(data.cabinet));
+        return { success: true, data: await this.repo.save(this.repo.create(data)) };
+      } catch (error) {
+        if ((error as { code?: string })?.code === '23505') throw new BadRequestException('Врач с таким номером кабинета уже существует');
+        throw new InternalServerErrorException('Не удалось создать врача');
+      }
+
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException('Внутренняя ошибка при выполнении операции create');
     }
   }
 
   async findAll() {
     try {
-      return { success: true, data: await this.repo.find() };
-    } catch {
-      throw new InternalServerErrorException('Не удалось получить врачей');
+      try {
+        return { success: true, data: await this.repo.find() };
+      } catch {
+        throw new InternalServerErrorException('Не удалось получить врачей');
+      }
+
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException('Внутренняя ошибка при выполнении операции findAll');
     }
   }
 
   async findOne(id: number) {
-    if (isNaN(id) || id < 1) throw new BadRequestException('ID должен быть положительным числом');
     try {
-      const doctor = await this.repo.findOneBy({ id });
-      if (!doctor) throw new NotFoundException('Врач не найден');
-      return { success: true, data: doctor };
+      if (isNaN(id) || id < 1) throw new BadRequestException('ID должен быть положительным числом');
+      try {
+        const doctor = await this.repo.findOneBy({ id });
+        if (!doctor) throw new NotFoundException('Врач не найден');
+        return { success: true, data: doctor };
+      } catch (error) {
+        if (error instanceof NotFoundException) throw error;
+        throw new InternalServerErrorException('Сбой сервера');
+      }
+
     } catch (error) {
-      if (error instanceof NotFoundException) throw error;
-      throw new InternalServerErrorException('Сбой сервера');
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException('Внутренняя ошибка при выполнении операции findOne');
     }
   }
 
   async update(id: number, updateData: any) {
-    if (isNaN(id) || id < 1) throw new BadRequestException('ID должен быть положительным числом');
     try {
-      const doctor = await this.repo.findOneBy({ id });
-      if (!doctor) throw new NotFoundException('Врач не найден');
+      if (isNaN(id) || id < 1) throw new BadRequestException('ID должен быть положительным числом');
+      try {
+        const doctor = await this.repo.findOneBy({ id });
+        if (!doctor) throw new NotFoundException('Врач не найден');
 
-      const dataToValidate = Object.assign({}, doctor, updateData);
-      this.validateData(dataToValidate);
+        const dataToValidate = Object.assign({}, doctor, updateData);
+        this.validateData(dataToValidate);
 
-      Object.assign(doctor, updateData);
-      return { success: true, data: await this.repo.save(doctor) };
+        if (updateData.cabinet !== undefined) updateData.cabinet = String(Number(updateData.cabinet));
+        Object.assign(doctor, updateData);
+        return { success: true, data: await this.repo.save(doctor) };
+      } catch (error) {
+        if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
+        if ((error as { code?: string })?.code === '23505') throw new BadRequestException('Этот номер кабинета уже закреплён за другим врачом');
+        throw new InternalServerErrorException('Не удалось обновить врача');
+      }
+
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
-      throw new InternalServerErrorException('Не удалось обновить врача');
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException('Внутренняя ошибка при выполнении операции update');
     }
   }
 
   async remove(id: number) {
-    if (isNaN(id) || id < 1) throw new BadRequestException('ID должен быть положительным числом');
     try {
-      const result = await this.repo.delete(id);
-      if (result.affected === 0) throw new NotFoundException('Врач не найден');
-      return { success: true, data: { message: 'Врач удален' } };
+      if (isNaN(id) || id < 1) throw new BadRequestException('ID должен быть положительным числом');
+      try {
+        const result = await this.repo.delete(id);
+        if (result.affected === 0) throw new NotFoundException('Врач не найден');
+        return { success: true, data: { message: 'Врач удален' } };
+      } catch (error) {
+        if (error instanceof NotFoundException) throw error;
+        if ((error as { code?: string })?.code === '23503') throw new BadRequestException('Нельзя удалить врача: у него есть записи или расписание');
+        throw new InternalServerErrorException('Не удалось удалить врача');
+      }
+
     } catch (error) {
-      if (error instanceof NotFoundException) throw error;
-      throw new InternalServerErrorException('Не удалось удалить врача');
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException('Внутренняя ошибка при выполнении операции remove');
     }
   }
 }

@@ -12,6 +12,7 @@ describe('AdminUserService', () => {
     save: jest.fn<(entity: AdminUser) => Promise<AdminUser>>(),
     find: jest.fn<() => Promise<AdminUser[]>>(),
     findOneBy: jest.fn<(criteria: { id: number }) => Promise<AdminUser | null>>(),
+    findOne: jest.fn<(options: { where: { id: number }; select?: Record<string, boolean>; relations?: { appointments: boolean } }) => Promise<AdminUser | null>>(),
     delete: jest.fn<(id: number) => Promise<{ affected?: number | null }>>(),
   };
 
@@ -25,19 +26,19 @@ describe('AdminUserService', () => {
   afterEach(() => { jest.clearAllMocks(); });
 
   it('создаёт менеджера', async () => {
-    repo.create.mockReturnValue(Object.assign(new AdminUser(), { firstname: 'Анна', lastname: 'Иванова' }));
-    repo.save.mockResolvedValue(Object.assign(new AdminUser(), { id: 1, firstname: 'Анна', lastname: 'Иванова' }));
-    const result = await service.create({ firstname: 'Анна', lastname: 'Иванова' });
+    repo.create.mockImplementation((data) => Object.assign(new AdminUser(), data));
+    repo.save.mockImplementation(async (entity) => Object.assign(entity, { id: 1 }));
+    const result = await service.create({ firstname: 'Анна', lastname: 'Иванова', email: 'anna@example.com', password: 'StrongPass123' });
     expect(result.success).toBe(true);
     expect(repo.save).toHaveBeenCalled();
   });
 
   it('не принимает пустое имя', async () => {
-    await expect(service.create({ firstname: '', lastname: 'Иванова' })).rejects.toThrow(BadRequestException);
+    await expect(service.create({ firstname: '', lastname: 'Иванова', email: 'anna@example.com', password: 'StrongPass123' })).rejects.toThrow(BadRequestException);
   });
 
   it('возвращает 404 если менеджер не найден', async () => {
-    repo.findOneBy.mockResolvedValue(null);
+    repo.findOne.mockResolvedValue(null);
     await expect(service.findOne(1)).rejects.toThrow(NotFoundException);
   });
 });

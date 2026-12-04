@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import { HttpException, Injectable, BadRequestException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './user.entity.js'; // <--- Правильный импорт User
@@ -34,62 +34,97 @@ export class UsersService {
   }
 
   async create(createUserDto: any) {
-    this.validateData(createUserDto);
     try {
-      createUserDto.age = Number(createUserDto.age);
-      return { success: true, data: await this.repo.save(this.repo.create(createUserDto)) };
-    } catch {
-      throw new InternalServerErrorException('Не удалось сохранить пользователя из-за сбоя сервера');
+      this.validateData(createUserDto);
+      try {
+        createUserDto.age = Number(createUserDto.age);
+        if (createUserDto.phone) createUserDto.phone = createUserDto.phone.replace(/[() -]/g, '');
+        return { success: true, data: await this.repo.save(this.repo.create(createUserDto)) };
+      } catch (error) {
+        if ((error as { code?: string })?.code === '23505') throw new BadRequestException('Пользователь с таким полисом или номером телефона уже существует');
+        throw new InternalServerErrorException('Не удалось сохранить пользователя из-за сбоя сервера');
+      }
+
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException('Внутренняя ошибка при выполнении операции create');
     }
   }
 
   async findAll() {
     try {
-      return { success: true, data: await this.repo.find() };
-    } catch {
-      throw new InternalServerErrorException('Не удалось получить список пользователей');
+      try {
+        return { success: true, data: await this.repo.find() };
+      } catch {
+        throw new InternalServerErrorException('Не удалось получить список пользователей');
+      }
+
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException('Внутренняя ошибка при выполнении операции findAll');
     }
   }
 
   async findOne(id: number) {
-    if (isNaN(id) || id < 1) throw new BadRequestException('ID должен быть положительным числом');
     try {
-      const user = await this.repo.findOneBy({ id });
-      if (!user) throw new NotFoundException('Пользователь с таким ID не найден');
-      return { success: true, data: user };
+      if (isNaN(id) || id < 1) throw new BadRequestException('ID должен быть положительным числом');
+      try {
+        const user = await this.repo.findOneBy({ id });
+        if (!user) throw new NotFoundException('Пользователь с таким ID не найден');
+        return { success: true, data: user };
+      } catch (error) {
+        if (error instanceof NotFoundException) throw error;
+        throw new InternalServerErrorException('Сбой сервера при поиске пользователя');
+      }
+
     } catch (error) {
-      if (error instanceof NotFoundException) throw error;
-      throw new InternalServerErrorException('Сбой сервера при поиске пользователя');
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException('Внутренняя ошибка при выполнении операции findOne');
     }
   }
 
   async update(id: number, updateData: any) {
-    if (isNaN(id) || id < 1) throw new BadRequestException('ID должен быть положительным числом');
     try {
-      const user = await this.repo.findOneBy({ id });
-      if (!user) throw new NotFoundException('Пользователь не найден');
+      if (isNaN(id) || id < 1) throw new BadRequestException('ID должен быть положительным числом');
+      try {
+        const user = await this.repo.findOneBy({ id });
+        if (!user) throw new NotFoundException('Пользователь не найден');
 
-      const dataToValidate = Object.assign({}, user, updateData);
-      this.validateData(dataToValidate);
+        const dataToValidate = Object.assign({}, user, updateData);
+        this.validateData(dataToValidate);
 
-      if (updateData.age !== undefined) updateData.age = Number(updateData.age);
-      Object.assign(user, updateData);
-      return { success: true, data: await this.repo.save(user) };
+        if (updateData.age !== undefined) updateData.age = Number(updateData.age);
+        if (updateData.phone) updateData.phone = updateData.phone.replace(/[() -]/g, '');
+        Object.assign(user, updateData);
+        return { success: true, data: await this.repo.save(user) };
+      } catch (error) {
+        if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
+        if ((error as { code?: string })?.code === '23505') throw new BadRequestException('Пользователь с таким полисом или номером телефона уже существует');
+        throw new InternalServerErrorException('Не удалось обновить пользователя из-за сбоя сервера');
+      }
+
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
-      throw new InternalServerErrorException('Не удалось обновить пользователя из-за сбоя сервера');
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException('Внутренняя ошибка при выполнении операции update');
     }
   }
 
   async remove(id: number) {
-    if (isNaN(id) || id < 1) throw new BadRequestException('ID должен быть положительным числом');
     try {
-      const result = await this.repo.delete(id);
-      if (result.affected === 0) throw new NotFoundException('Пользователь не найден');
-      return { success: true, data: { message: 'Пользователь удален' } };
+      if (isNaN(id) || id < 1) throw new BadRequestException('ID должен быть положительным числом');
+      try {
+        const result = await this.repo.delete(id);
+        if (result.affected === 0) throw new NotFoundException('Пользователь не найден');
+        return { success: true, data: { message: 'Пользователь удален' } };
+      } catch (error) {
+        if (error instanceof NotFoundException) throw error;
+        if ((error as { code?: string })?.code === '23503') throw new BadRequestException('Нельзя удалить пациента: у него есть записи на приём');
+        throw new InternalServerErrorException('Не удалось удалить пользователя из-за сбоя сервера');
+      }
+
     } catch (error) {
-      if (error instanceof NotFoundException) throw error;
-      throw new InternalServerErrorException('Не удалось удалить пользователя из-за сбоя сервера');
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException('Внутренняя ошибка при выполнении операции remove');
     }
   }
 }

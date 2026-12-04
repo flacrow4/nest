@@ -1,13 +1,19 @@
 @host = http://localhost:3000
 
-### C - Create (Создать рабочее время для врача)
+### Добавить врачу конкретный доступный слот
 POST {{host}}/schedules
 Content-Type: application/json
 
 {
   "doctor_id": 1,
-  "work_schedule": "2026-11-01T10:00:00.000Z"
+  "work_schedule": "2026-12-10T10:00:00.000Z"
 }
 
-### L - List (Получить все расписания)
+### Все слоты расписания
 GET {{host}}/schedules
+
+### Только свободные слоты врача на выбранную дату
+GET {{host}}/schedules/available?doctor_id=1&date=2026-12-10
+
+### Удалить слот расписания
+DELETE {{host}}/schedules/1

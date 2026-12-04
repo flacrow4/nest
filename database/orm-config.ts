@@ -1,7 +1,12 @@
 import { DataSource } from 'typeorm';
 import * as dotenv from 'dotenv';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 dotenv.config();
+
+const currentFile = fileURLToPath(import.meta.url);
+const currentDirectory = dirname(currentFile);
 
 export default new DataSource({
   type: 'postgres',
@@ -10,6 +15,14 @@ export default new DataSource({
   username: process.env.DATABASE_USER || 'user',
   password: process.env.DATABASE_PASSWORD || 'password',
   database: process.env.DATABASE_NAME || 'mydb',
-  entities: [__dirname + '/../**/*.entity{.ts,.js}'],
-  migrations: [__dirname + '/migrations/*{.ts,.js}'],
+
+  entities: [
+    join(currentDirectory, '../src/**/*.entity{.ts,.js}'),
+  ],
+
+  migrations: [
+    join(currentDirectory, 'migrations/*{.ts,.js}'),
+  ],
+
+  synchronize: false,
 });

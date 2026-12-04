@@ -1,12 +1,23 @@
 @host = http://localhost:3000
 
-### Создать менеджера
+### Регистрация менеджера (имя, фамилия, уникальная почта и пароль)
 POST {{host}}/admin-users
 Content-Type: application/json
 
 {
   "firstname": "Анна",
-  "lastname": "Иванова"
+  "lastname": "Иванова",
+  "email": "anna@example.com",
+  "password": "StrongPass123"
+}
+
+### Вход менеджера
+POST {{host}}/admin-users/login
+Content-Type: application/json
+
+{
+  "email": "anna@example.com",
+  "password": "StrongPass123"
 }
 
 ### Получить всех менеджеров
@@ -20,8 +31,9 @@ PATCH {{host}}/admin-users/1
 Content-Type: application/json
 
 {
-  "firstname": "Анна"
+  "firstname": "Анна",
+  "lastname": "Петрова"
 }
 
-### Удалить менеджера
+### Удалить менеджера (если за ним нет записей)
 DELETE {{host}}/admin-users/1
