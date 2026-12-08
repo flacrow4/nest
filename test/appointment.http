@@ -1,74 +1,110 @@
+
 @host = http://localhost:3000
 
-### Создать запись: обязательно указываем менеджера, оформившего приём
+### Создать запись
 POST {{host}}/appointments
 Content-Type: application/json
 
 {
   "doctor_id": 1,
   "client_id": 1,
-  "admin_user_id": 1,
-  "visit_at": "2026-12-10T10:00:00.000Z",
-  "status": "booked"
+  "updated_by": 1,
+  "visit_at": "2026-12-10T10:00:00",
+  "status": "booked",
+  "comment": "Первичная запись пациента"
 }
 
-### Все записи: врач, пациент и менеджер возвращаются вместе
+###
+
+### Получить все записи
 GET {{host}}/appointments
 
-### Фильтр по врачу / пациенту / менеджеру / дате
-GET {{host}}/appointments?doctor_id=1&date=2026-12-10
 ###
-GET {{host}}/appointments?admin_user_id=1
 
-### Получить полную карточку конкретной записи
+### Получить записи конкретного врача
+GET {{host}}/appointments?doctor_id=1
+
+###
+
+### Получить записи конкретного пациента
+GET {{host}}/appointments?client_id=1
+
+###
+
+### Получить записи конкретного менеджера
+GET {{host}}/appointments?updated_by=1
+
+###
+
+### Получить записи за дату
+GET {{host}}/appointments?date=2026-12-10
+
+###
+
+### Получить запись по ID
 GET {{host}}/appointments/1
 
-### Менеджер связался с пациентом и получил подтверждение
+###
+
+### Подтвердить запись
 PATCH {{host}}/appointments/1/manager
 Content-Type: application/json
 
 {
-  "admin_user_id": 1,
-  "contact_status": "contacted",
-  "client_confirmed": true,
-  "manager_note": "Пациент подтвердил визит"
+  "updated_by": 1,
+  "status": "confirmed",
+  "comment": "Пациент подтвердил визит"
 }
 
-### Не удалось дозвониться
+###
+
+### Пациент отказался
 PATCH {{host}}/appointments/1/manager
 Content-Type: application/json
 
 {
-  "contact_status": "no_answer",
-  "client_confirmed": null,
-  "manager_note": "Повторить звонок позже"
+  "updated_by": 1,
+  "status": "declined",
+  "comment": "Пациент отказался от записи"
 }
 
-### Пациент отказался: запись получает cancelled, остаётся в истории
+###
+
+### Перенести запись
 PATCH {{host}}/appointments/1/manager
 Content-Type: application/json
 
 {
-  "client_confirmed": false,
-  "contact_status": "contacted",
-  "manager_note": "Пациент отказался от записи"
+  "updated_by": 1,
+  "visit_at": "2026-12-11T12:00:00",
+  "comment": "Перенос по просьбе пациента"
 }
 
-### Перенос записи на другой свободный слот
-PATCH {{host}}/appointments/1/manager
-Content-Type: application/json
+###
 
-{
-  "visit_at": "2026-12-11T12:00:00.000Z",
-  "reschedule_reason": "Врач заболел",
-  "manager_note": "Пациент согласовал новое время"
-}
-
-### Отменить запись без удаления истории
+### Отметить приём завершённым
 PATCH {{host}}/appointments/1
 Content-Type: application/json
 
-{ "status": "cancelled" }
+{
+  "status": "completed",
+  "updated_by": 1,
+  "comment": "Приём состоялся"
+}
 
-### Полностью удалить запись из базы (необратимо)
+###
+
+### Отменить запись
+PATCH {{host}}/appointments/1
+Content-Type: application/json
+
+{
+  "status": "cancelled",
+  "updated_by": 1,
+  "comment": "Запись отменена"
+}
+
+###
+
+### Полностью удалить запись
 DELETE {{host}}/appointments/1

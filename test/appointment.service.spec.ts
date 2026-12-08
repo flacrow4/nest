@@ -54,7 +54,7 @@ describe('AppointmentService', () => {
   describe('create', () => {
     it('должен выбросить 404, если врач не найден', async () => {
       mockDoctorRepo.findOneBy.mockResolvedValue(null);
-      await expect(service.create({ doctor_id: 1, client_id: 1, admin_user_id: 1, visit_at: '2026-01-01' })).rejects.toThrow(NotFoundException);
+      await expect(service.create({ doctor_id: 1, client_id: 1, updated_by: 1, visit_at: '2026-01-01' })).rejects.toThrow(NotFoundException);
     });
 
     it('должен выбросить 400, если нет visit_at', async () => {
@@ -64,14 +64,14 @@ describe('AppointmentService', () => {
     it('должен выбросить 404, если пациент не найден', async () => {
       mockDoctorRepo.findOneBy.mockResolvedValue(Object.assign(new Doctor(), { id: 1 }));
       mockUserRepo.findOneBy.mockResolvedValue(null);
-      await expect(service.create({ doctor_id: 1, client_id: 1, admin_user_id: 1, visit_at: '2026-01-01' })).rejects.toThrow(NotFoundException);
+      await expect(service.create({ doctor_id: 1, client_id: 1, updated_by: 1, visit_at: '2026-01-01' })).rejects.toThrow(NotFoundException);
     });
 
     it('должен выбросить 400, если врач не работает в это время', async () => {
       mockDoctorRepo.findOneBy.mockResolvedValue(Object.assign(new Doctor(), { id: 1, cabinet: '101' }));
       mockUserRepo.findOneBy.mockResolvedValue(Object.assign(new User(), { id: 1 }));
       mockScheduleRepo.findOne.mockResolvedValue(null);
-      await expect(service.create({ doctor_id: 1, client_id: 1, admin_user_id: 1, visit_at: '2026-01-01' })).rejects.toThrow(BadRequestException);
+      await expect(service.create({ doctor_id: 1, client_id: 1, updated_by: 1, visit_at: '2026-01-01' })).rejects.toThrow(BadRequestException);
     });
 
     it('должен выбросить 409, если врач занят', async () => {
@@ -79,7 +79,7 @@ describe('AppointmentService', () => {
       mockUserRepo.findOneBy.mockResolvedValue(Object.assign(new User(), { id: 1 }));
       mockScheduleRepo.findOne.mockResolvedValue(Object.assign(new Schedule(), { id: 1 }));
       mockAppointmentRepo.findOne.mockResolvedValueOnce(Object.assign(new Appointment(), { id: 99 }));
-      await expect(service.create({ doctor_id: 1, client_id: 1, admin_user_id: 1, visit_at: '2026-01-01' })).rejects.toThrow(ConflictException);
+      await expect(service.create({ doctor_id: 1, client_id: 1, updated_by: 1, visit_at: '2026-01-01' })).rejects.toThrow(ConflictException);
     });
 
     it('должен успешно создать запись', async () => {
@@ -91,7 +91,7 @@ describe('AppointmentService', () => {
       mockAppointmentRepo.create.mockReturnValue(Object.assign(new Appointment(), { id: 1 }));
       mockAppointmentRepo.save.mockResolvedValue(Object.assign(new Appointment(), { id: 1, status: 'booked' }));
 
-      const result = await service.create({ doctor_id: 1, client_id: 1, admin_user_id: 1, visit_at: '2026-01-01', status: 'booked' });
+      const result = await service.create({ doctor_id: 1, client_id: 1, updated_by: 1, visit_at: '2026-01-01', status: 'booked' });
       expect(result.success).toBe(true);
     });
   });
