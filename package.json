@@ -1,4 +1,3 @@
-
 {
   "name": "entry",
   "version": "0.0.1",
@@ -11,7 +10,7 @@
     "build": "nest build",
     "deploy": "nest deploy",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
-    "migration:run": "node --loader ts-node/esm ./node_modules/typeorm/cli.js migration:run -d database/orm-config.ts",
+    "migration:run": "npx typeorm-ts-node-esm migration:run -d database/orm-config.ts",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
@@ -33,7 +32,7 @@
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "typeorm": "^1.1.3",
+    "typeorm": "^0.3.20",
     "yargs": "^17.7.3"
   },
   "devDependencies": {

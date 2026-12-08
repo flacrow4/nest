@@ -16,13 +16,8 @@ export default new DataSource({
   password: process.env.DATABASE_PASSWORD || 'password',
   database: process.env.DATABASE_NAME || 'mydb',
 
-  entities: [
-    join(currentDirectory, '../src/**/*.entity{.ts,.js}'),
-  ],
-
-  migrations: [
-    join(currentDirectory, 'migrations/*{.ts,.js}'),
-  ],
+  entities: [join(currentDirectory, '../src/**/*.entity.ts')],
+  migrations: [join(currentDirectory, 'migrations/*.ts')],
 
   synchronize: false,
 });
