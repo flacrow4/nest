@@ -7,6 +7,8 @@ import {
   JoinColumn,
 } from 'typeorm';
 
+import { AppointmentStatus } from './appointment-status.enum.js';
+
 @Entity('appointment')
 export class Appointment {
   @PrimaryGeneratedColumn()
@@ -21,8 +23,12 @@ export class Appointment {
   @Column({ type: 'timestamp' })
   visit_at: Date;
 
-  @Column({ type: 'varchar', length: 50, default: 'booked' })
-  status: string;
+  @Column({
+    type: 'varchar',
+    length: 30,
+    default: AppointmentStatus.PENDING,
+  })
+  status: AppointmentStatus;
 
   @Column({ type: 'int', nullable: true })
   updated_by: number | null;

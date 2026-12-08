@@ -9,13 +9,7 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-
-import {
-  Repository,
-  In,
-  Not,
-  FindOptionsWhere,
-} from 'typeorm';
+import { Repository, In, Not, FindOptionsWhere } from 'typeorm';
 
 import { Appointment } from './appointment.entity.js';
 import { AppointmentStatus } from './appointment-status.enum.js';
@@ -25,28 +19,12 @@ import { User } from '../users/user.entity.js';
 import { Schedule } from '../schedule/schedule.entity.js';
 import { AdminUser } from '../admin_user/admin_user.entity.js';
 
-interface CreateAppointmentData {
-  doctor_id: number;
-  client_id: number;
-  updated_by: number;
-  visit_at: string | Date;
-  status?: AppointmentStatus;
-  comment?: string | null;
-}
+const inactiveStatuses = [
+  AppointmentStatus.CANCELLED,
+  AppointmentStatus.DECLINED,
+];
 
-interface UpdateAppointmentData {
-  status?: AppointmentStatus;
-  visit_at?: string | Date;
-  updated_by?: number;
-  comment?: string | null;
-}
-
-interface AppointmentFilters {
-  doctor_id?: string;
-  client_id?: string;
-  updated_by?: string;
-  date?: string;
-}
+const allStatuses = Object.values(AppointmentStatus);
 
 @Injectable()
 export class AppointmentService {
@@ -67,82 +45,58 @@ export class AppointmentService {
     private adminUserRepo: Repository<AdminUser>,
   ) {}
 
-  private readonly allowedStatuses = Object.values(AppointmentStatus);
-
-  private validateId(id: number, field: string): void {
-    if (!Number.isInteger(id) || id < 1) {
-      throw new BadRequestException(
-        `${field} должен быть положительным числом`,
-      );
-    }
-  }
-
-  private validateStatus(status: string): void {
-    if (!this.allowedStatuses.includes(status as AppointmentStatus)) {
-      throw new BadRequestException(
-        `Недопустимый статус. Допустимые значения: ${this.allowedStatuses.join(', ')}`,
-      );
-    }
-  }
-
-  private parseVisitDate(value: string | Date): Date {
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-      throw new BadRequestException('Некорректная дата visit_at');
-    }
-
-    return date;
-  }
-
-  private async checkAvailableSlot(
+  private async checkSlot(
     doctorId: number,
     clientId: number,
-    visitDate: Date,
-    excludedAppointmentId?: number,
+    visitAt: Date,
+    excludeId?: number,
   ): Promise<void> {
     const schedule = await this.scheduleRepo.findOne({
       where: {
         doctor_id: doctorId,
-        work_schedule: visitDate,
+        work_schedule: visitAt,
       },
     });
 
     if (!schedule) {
       throw new BadRequestException(
-        'Выбранное время отсутствует в расписании врача',
+        'Выбранное время отсутствует в графике врача',
       );
     }
 
-    const doctorBusy = await this.repo.findOne({
-      where: {
-        doctor_id: doctorId,
-        visit_at: visitDate,
-        status: Not(AppointmentStatus.CANCELLED),
-        ...(excludedAppointmentId !== undefined
-          ? { id: Not(excludedAppointmentId) }
-          : {}),
-      },
-    });
+    const doctorQuery = this.repo
+      .createQueryBuilder('appointment')
+      .where('appointment.doctor_id = :doctorId', { doctorId })
+      .andWhere('appointment.visit_at = :visitAt', { visitAt })
+      .andWhere('appointment.status NOT IN (:...inactiveStatuses)', {
+        inactiveStatuses,
+      });
 
-    if (doctorBusy) {
-      throw new ConflictException(
-        'Врач уже занят в выбранное время',
-      );
+    if (excludeId !== undefined) {
+      doctorQuery.andWhere('appointment.id != :excludeId', {
+        excludeId,
+      });
     }
 
-    const patientBusy = await this.repo.findOne({
-      where: {
-        client_id: clientId,
-        visit_at: visitDate,
-        status: Not(AppointmentStatus.CANCELLED),
-        ...(excludedAppointmentId !== undefined
-          ? { id: Not(excludedAppointmentId) }
-          : {}),
-      },
-    });
+    if (await doctorQuery.getOne()) {
+      throw new ConflictException('Врач уже занят в выбранное время');
+    }
 
-    if (patientBusy) {
+    const patientQuery = this.repo
+      .createQueryBuilder('appointment')
+      .where('appointment.client_id = :clientId', { clientId })
+      .andWhere('appointment.visit_at = :visitAt', { visitAt })
+      .andWhere('appointment.status NOT IN (:...inactiveStatuses)', {
+        inactiveStatuses,
+      });
+
+    if (excludeId !== undefined) {
+      patientQuery.andWhere('appointment.id != :excludeId', {
+        excludeId,
+      });
+    }
+
+    if (await patientQuery.getOne()) {
       throw new ConflictException(
         'У пациента уже есть запись на это время',
       );
@@ -160,50 +114,61 @@ export class AppointmentService {
       cabinet: doctor.cabinet,
     });
 
-    const doctorIds = doctorsInCabinet.map(
-      (item) => item.id,
-    );
+    const doctorIds = doctorsInCabinet.map((item) => item.id);
 
     if (doctorIds.length > 0) {
-      const cabinetBusy = await this.repo.findOne({
-        where: {
-          doctor_id: In(doctorIds),
-          visit_at: visitDate,
-          status: Not(AppointmentStatus.CANCELLED),
-          ...(excludedAppointmentId !== undefined
-            ? { id: Not(excludedAppointmentId) }
-            : {}),
-        },
-      });
+      const cabinetQuery = this.repo
+        .createQueryBuilder('appointment')
+        .where('appointment.doctor_id IN (:...doctorIds)', {
+          doctorIds,
+        })
+        .andWhere('appointment.visit_at = :visitAt', {
+          visitAt,
+        })
+        .andWhere('appointment.status NOT IN (:...inactiveStatuses)', {
+          inactiveStatuses,
+        });
 
-      if (cabinetBusy) {
+      if (excludeId !== undefined) {
+        cabinetQuery.andWhere('appointment.id != :excludeId', {
+          excludeId,
+        });
+      }
+
+      if (await cabinetQuery.getOne()) {
         throw new ConflictException(
-          'Кабинет занят в выбранное время',
+          'Кабинет занят другим врачом в выбранное время',
         );
       }
     }
   }
 
-  async create(data: CreateAppointmentData) {
+  async create(
+    data: {
+      doctor_id: number;
+      client_id: number;
+      visit_at: string | Date;
+      comment?: string | null;
+    },
+    managerId: number,
+  ) {
     try {
       const doctorId = Number(data?.doctor_id);
       const clientId = Number(data?.client_id);
-      const managerId = Number(data?.updated_by);
+      const visitAt = new Date(data?.visit_at);
 
-      this.validateId(doctorId, 'doctor_id');
-      this.validateId(clientId, 'client_id');
-      this.validateId(managerId, 'updated_by');
-
-      if (!data?.visit_at) {
+      if (
+        !Number.isInteger(doctorId) ||
+        doctorId < 1 ||
+        !Number.isInteger(clientId) ||
+        clientId < 1 ||
+        !data?.visit_at ||
+        Number.isNaN(visitAt.getTime())
+      ) {
         throw new BadRequestException(
-          'Необходимо указать дату и время приёма',
+          'Необходимо указать корректные doctor_id, client_id и visit_at',
         );
       }
-
-      const visitDate = this.parseVisitDate(data.visit_at);
-
-      const status = data.status ?? AppointmentStatus.BOOKED;
-      this.validateStatus(status);
 
       const [doctor, patient, manager] = await Promise.all([
         this.doctorRepo.findOneBy({ id: doctorId }),
@@ -223,28 +188,20 @@ export class AppointmentService {
         throw new NotFoundException('Менеджер не найден');
       }
 
-      if (status !== AppointmentStatus.CANCELLED) {
-        await this.checkAvailableSlot(
-          doctorId,
-          clientId,
-          visitDate,
-        );
-      }
+      await this.checkSlot(doctorId, clientId, visitAt);
 
       const appointment = this.repo.create({
         doctor_id: doctorId,
         client_id: clientId,
+        visit_at: visitAt,
+        status: AppointmentStatus.PENDING,
         updated_by: managerId,
-        visit_at: visitDate,
-        status,
         comment: data.comment ?? null,
       });
 
-      const saved = await this.repo.save(appointment);
-
       return {
         success: true,
-        data: saved,
+        data: await this.repo.save(appointment),
       };
     } catch (error) {
       if (error instanceof HttpException) {
@@ -253,7 +210,7 @@ export class AppointmentService {
 
       if ((error as { code?: string })?.code === '23505') {
         throw new ConflictException(
-          'Врач или пациент уже записан на это время',
+          'Врач или пациент уже занят в выбранное время',
         );
       }
 
@@ -263,93 +220,73 @@ export class AppointmentService {
     }
   }
 
-  async findAll(filters: AppointmentFilters = {}) {
+  async findAll(
+    filters: {
+      doctor_id?: string;
+      client_id?: string;
+      updated_by?: string;
+      date?: string;
+      status?: string;
+    } = {},
+  ) {
     try {
       const where: FindOptionsWhere<Appointment> = {};
 
-      const filterFields = [
+      for (const key of [
         'doctor_id',
         'client_id',
         'updated_by',
-      ] as const;
-
-      for (const key of filterFields) {
+      ] as const) {
         const value = filters[key];
 
         if (value !== undefined) {
           const id = Number(value);
 
-          this.validateId(id, key);
+          if (!Number.isInteger(id) || id < 1) {
+            throw new BadRequestException(
+              `Некорректный фильтр ${key}`,
+            );
+          }
 
-          Object.assign(where, {
-            [key]: id,
-          });
+          Object.assign(where, { [key]: id });
         }
       }
 
+      if (filters.status !== undefined) {
+        if (!allStatuses.includes(filters.status as AppointmentStatus)) {
+          throw new BadRequestException('Недопустимый статус записи');
+        }
+
+        where.status = filters.status as AppointmentStatus;
+      }
+
+      const query = this.repo
+        .createQueryBuilder('a')
+        .leftJoinAndSelect('a.doctor', 'doctor')
+        .leftJoinAndSelect('a.patient', 'patient')
+        .leftJoinAndSelect('a.updatedBy', 'updatedBy')
+        .where(where)
+        .orderBy('a.visit_at', 'ASC');
+
       if (filters.date !== undefined) {
-        if (
-          !/^\d{4}-\d{2}-\d{2}$/.test(filters.date)
-          || Number.isNaN(
-            Date.parse(`${filters.date}T00:00:00`),
-          )
-        ) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(filters.date)) {
           throw new BadRequestException(
-            'Дата должна быть в формате YYYY-MM-DD',
+            'date должен быть в формате YYYY-MM-DD',
           );
         }
 
-        const from = new Date(
-          `${filters.date}T00:00:00`,
+        const from = new Date(`${filters.date}T00:00:00`);
+        const to = new Date(from.getTime() + 86400000);
+
+        query.andWhere(
+          'a.visit_at >= :from AND a.visit_at < :to',
+          { from, to },
         );
-
-        const to = new Date(
-          from.getTime() + 24 * 60 * 60 * 1000,
-        );
-
-        const data = await this.repo
-          .createQueryBuilder('appointment')
-          .leftJoinAndSelect(
-            'appointment.doctor',
-            'doctor',
-          )
-          .leftJoinAndSelect(
-            'appointment.patient',
-            'patient',
-          )
-          .leftJoinAndSelect(
-            'appointment.updatedBy',
-            'updatedBy',
-          )
-          .where(where)
-          .andWhere(
-            'appointment.visit_at >= :from AND appointment.visit_at < :to',
-            { from, to },
-          )
-          .orderBy('appointment.visit_at', 'ASC')
-          .getMany();
-
-        return {
-          success: true,
-          data,
-        };
       }
-
-      const data = await this.repo.find({
-        where,
-        relations: {
-          doctor: true,
-          patient: true,
-          updatedBy: true,
-        },
-        order: {
-          visit_at: 'ASC',
-        },
-      });
 
       return {
         success: true,
-        data,
+        data: await query.getMany(),
       };
     } catch (error) {
       if (error instanceof HttpException) {
@@ -364,7 +301,11 @@ export class AppointmentService {
 
   async findOne(id: number) {
     try {
-      this.validateId(id, 'ID');
+      if (!Number.isInteger(id) || id < 1) {
+        throw new BadRequestException(
+          'ID должен быть положительным числом',
+        );
+      }
 
       const appointment = await this.repo.findOne({
         where: { id },
@@ -376,9 +317,7 @@ export class AppointmentService {
       });
 
       if (!appointment) {
-        throw new NotFoundException(
-          'Запись не найдена',
-        );
+        throw new NotFoundException('Запись не найдена');
       }
 
       return {
@@ -398,53 +337,53 @@ export class AppointmentService {
 
   async update(
     id: number,
-    data: UpdateAppointmentData,
+    data: {
+      status?: AppointmentStatus;
+      comment?: string | null;
+    },
+    managerId: number,
   ) {
     try {
-      this.validateId(id, 'ID');
-
-      const appointment = await this.repo.findOneBy({
-        id,
-      });
-
-      if (!appointment) {
-        throw new NotFoundException(
-          'Запись не найдена',
+      if (!Number.isInteger(id) || id < 1) {
+        throw new BadRequestException(
+          'ID должен быть положительным числом',
         );
       }
 
+      const appointment = await this.repo.findOneBy({ id });
+
+      if (!appointment) {
+        throw new NotFoundException('Запись не найдена');
+      }
+
       if (data.status !== undefined) {
-        this.validateStatus(data.status);
+        if (!allStatuses.includes(data.status)) {
+          throw new BadRequestException(
+            'Недопустимый статус записи',
+          );
+        }
+
         appointment.status = data.status;
       }
 
       if (data.comment !== undefined) {
-        appointment.comment = data.comment;
-      }
-
-      if (data.updated_by !== undefined) {
-        const managerId = Number(data.updated_by);
-
-        this.validateId(managerId, 'updated_by');
-
-        const manager = await this.adminUserRepo.findOneBy({
-          id: managerId,
-        });
-
-        if (!manager) {
-          throw new NotFoundException(
-            'Менеджер не найден',
+        if (
+          data.comment !== null &&
+          typeof data.comment !== 'string'
+        ) {
+          throw new BadRequestException(
+            'comment должен быть строкой или null',
           );
         }
 
-        appointment.updated_by = managerId;
+        appointment.comment = data.comment;
       }
 
-      const saved = await this.repo.save(appointment);
+      appointment.updated_by = managerId;
 
       return {
         success: true,
-        data: saved,
+        data: await this.repo.save(appointment),
       };
     } catch (error) {
       if (error instanceof HttpException) {
@@ -459,84 +398,71 @@ export class AppointmentService {
 
   async updateManagerDetails(
     id: number,
-    data: UpdateAppointmentData,
+    data: {
+      status?: AppointmentStatus;
+      visit_at?: string | Date;
+      comment?: string | null;
+    },
+    managerId: number,
   ) {
     try {
-      this.validateId(id, 'ID');
-
-      const appointment = await this.repo.findOne({
-        where: { id },
-        relations: {
-          doctor: true,
-          patient: true,
-          updatedBy: true,
-        },
-      });
-
-      if (!appointment) {
-        throw new NotFoundException(
-          'Запись не найдена',
+      if (!Number.isInteger(id) || id < 1) {
+        throw new BadRequestException(
+          'ID должен быть положительным числом',
         );
       }
 
-      if (data.updated_by !== undefined) {
-        const managerId = Number(data.updated_by);
+      const appointment = await this.repo.findOne({
+        where: { id },
+        relations: { doctor: true },
+      });
 
-        this.validateId(managerId, 'updated_by');
-
-        const manager = await this.adminUserRepo.findOneBy({
-          id: managerId,
-        });
-
-        if (!manager) {
-          throw new NotFoundException(
-            'Менеджер не найден',
-          );
-        }
-
-        appointment.updated_by = managerId;
+      if (!appointment) {
+        throw new NotFoundException('Запись не найдена');
       }
 
       if (data.status !== undefined) {
-        this.validateStatus(data.status);
+        if (!allStatuses.includes(data.status)) {
+          throw new BadRequestException(
+            'Недопустимый статус записи',
+          );
+        }
+
         appointment.status = data.status;
+      }
+
+      if (data.visit_at !== undefined) {
+        const newVisitAt = new Date(data.visit_at);
+
+        if (Number.isNaN(newVisitAt.getTime())) {
+          throw new BadRequestException(
+            'Некорректная дата visit_at',
+          );
+        }
+
+        await this.checkSlot(
+          appointment.doctor_id,
+          appointment.client_id,
+          newVisitAt,
+          appointment.id,
+        );
+
+        appointment.visit_at = newVisitAt;
+
+        if (data.status === undefined) {
+          appointment.status = AppointmentStatus.RESCHEDULED;
+        }
       }
 
       if (data.comment !== undefined) {
         appointment.comment = data.comment;
       }
 
-      if (data.visit_at !== undefined) {
-        const newVisitDate = this.parseVisitDate(
-          data.visit_at,
-        );
-
-        if (
-          appointment.status !== AppointmentStatus.CANCELLED
-        ) {
-          await this.checkAvailableSlot(
-            appointment.doctor_id,
-            appointment.client_id,
-            newVisitDate,
-            id,
-          );
-        }
-
-        appointment.visit_at = newVisitDate;
-
-        if (
-          appointment.status !== AppointmentStatus.CANCELLED
-        ) {
-          appointment.status =
-            AppointmentStatus.RESCHEDULED;
-        }
-      }
-
-      const saved = await this.repo.save(appointment);
+      appointment.updated_by = managerId;
 
       return {
         success: true,
-        data: saved,
+        data: await this.repo.save(appointment),
       };
     } catch (error) {
       if (error instanceof HttpException) {
@@ -550,21 +476,23 @@ export class AppointmentService {
       }
 
       throw new InternalServerErrorException(
-        'Не удалось сохранить изменения записи',
+        'Не удалось сохранить результат обработки заявки',
       );
     }
   }
 
   async remove(id: number) {
     try {
-      this.validateId(id, 'ID');
+      if (!Number.isInteger(id) || id < 1) {
+        throw new BadRequestException(
+          'ID должен быть положительным числом',
+        );
+      }
 
       const result = await this.repo.delete(id);
 
       if (!result.affected) {
-        throw new NotFoundException(
-          'Запись не найдена',
-        );
+        throw new NotFoundException('Запись не найдена');
       }
 
       return {

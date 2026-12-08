@@ -1,9 +1,10 @@
 import { HttpException, Injectable, BadRequestException, ConflictException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Not } from 'typeorm';
+import { Repository, In, Not } from 'typeorm';
 import { Schedule } from './schedule.entity.js';
 import { Appointment } from '../appointment/appointment.entity.js';
 import { Doctor } from '../doctor/doctor.entity.js';
+import { AppointmentStatus } from '../appointment/appointment-status.enum.js';
 
 @Injectable()
 export class ScheduleService {
@@ -55,7 +56,16 @@ export class ScheduleService {
       const available = [];
       for (const slot of slots) {
         const busy = await this.appointmentRepo.findOne({
-          where: { doctor_id, visit_at: slot.work_schedule, status: Not('cancelled') },
+          where: {
+            doctor_id,
+            visit_at: slot.work_schedule,
+            status: Not(
+              In([
+                AppointmentStatus.CANCELLED,
+                AppointmentStatus.DECLINED,
+              ]),
+            ),
+          },
         });
         if (!busy) available.push(slot);
       }

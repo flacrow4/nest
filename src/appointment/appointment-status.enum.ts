@@ -1,9 +1,11 @@
 
 export enum AppointmentStatus {
-  BOOKED = 'booked',
+  PENDING = 'pending',
   CONFIRMED = 'confirmed',
-  DECLINED = 'declined',
-  RESCHEDULED = 'rescheduled',
   COMPLETED = 'completed',
   CANCELLED = 'cancelled',
+  DECLINED = 'declined',
+  RESCHEDULED = 'rescheduled',
+  NO_ANSWER = 'no_answer',
+  NO_SHOW = 'no_show',
 }

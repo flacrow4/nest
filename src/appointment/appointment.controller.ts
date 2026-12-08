@@ -8,19 +8,29 @@ import {
   Patch,
   Delete,
   Query,
+  UseGuards,
+  Req,
 } from '@nestjs/common';
 
 import { AppointmentService } from './appointment.service.js';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 
 @Controller('appointments')
+@UseGuards(JwtAuthGuard)
 export class AppointmentController {
   constructor(
     private readonly appointmentService: AppointmentService,
   ) {}
 
   @Post()
-  create(@Body() data: any) {
-    return this.appointmentService.create(data);
+  create(
+    @Body() data: any,
+    @Req() request: any,
+  ) {
+    return this.appointmentService.create(
+      data,
+      request.user.id,
+    );
   }
 
   @Get()
@@ -31,6 +41,7 @@ export class AppointmentController {
       client_id?: string;
       updated_by?: string;
       date?: string;
+      status?: string;
     },
   ) {
     return this.appointmentService.findAll(filters);
@@ -45,10 +56,12 @@ export class AppointmentController {
   update(
     @Param('id') id: string,
     @Body() data: any,
+    @Req() request: any,
   ) {
     return this.appointmentService.update(
       Number(id),
       data,
+      request.user.id,
     );
   }
 
@@ -56,10 +69,12 @@ export class AppointmentController {
   updateManagerDetails(
     @Param('id') id: string,
     @Body() data: any,
+    @Req() request: any,
   ) {
     return this.appointmentService.updateManagerDetails(
       Number(id),
       data,
+      request.user.id,
     );
   }
 
