@@ -26,7 +26,7 @@ const scrypt = promisify(scryptCallback);
 export class AdminUserService {
   constructor(
     @InjectRepository(AdminUser)
-    public repo: Repository<AdminUser>,
+    public readonly repo: Repository<AdminUser>,
   ) {}
 
   private validateName(value: unknown, field: string): void {
@@ -217,28 +217,36 @@ export class AdminUserService {
       );
     }
 
-    const manager = await this.repo.findOne({
-      where: { id },
-      relations: { appointments: true },
-    });
+    try {
+      // Не загружаем связанные приёмы.
+      // Удаление менеджера не должно удалять сами приёмы
+      // или запрещаться из-за их наличия.
+      const result = await this.repo.delete(id);
 
-    if (!manager) {
-      throw new NotFoundException('Менеджер не найден');
-    }
+      if (!result.affected) {
+        throw new NotFoundException('Менеджер не найден');
+      }
 
-    if (manager.appointments?.length) {
-      throw new BadRequestException(
-        'Нельзя удалить менеджера: за ним закреплены записи',
+      return {
+        success: true,
+        data: {
+          message: 'Менеджер удалён',
+        },
+      };
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
+      if ((error as { code?: string })?.code === '23503') {
+        throw new InternalServerErrorException(
+          'Не удалось удалить менеджера. Проверьте внешний ключ appointment.updated_by: он должен иметь ON DELETE SET NULL',
+        );
+      }
+
+      throw new InternalServerErrorException(
+        'Не удалось удалить менеджера',
       );
     }
-
-    await this.repo.delete(id);
-
-    return {
-      success: true,
-      data: {
-        message: 'Менеджер удалён',
-      },
-    };
   }
 }

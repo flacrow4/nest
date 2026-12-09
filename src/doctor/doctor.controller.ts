@@ -1,32 +1,66 @@
-import { Controller, Get, Post, Body, Param, Patch, Delete } from '@nestjs/common';
+
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Patch,
+  Delete,
+  ParseIntPipe,
+} from '@nestjs/common';
+
 import { DoctorService } from './doctor.service.js';
+
+interface CreateDoctorDto {
+  firstname: string;
+  lastname: string;
+  specialization: string;
+  cabinet: string | number;
+}
+
+interface UpdateDoctorDto {
+  firstname?: string;
+  lastname?: string;
+  specialization?: string;
+  cabinet?: string | number;
+}
 
 @Controller('doctors')
 export class DoctorController {
-  constructor(private readonly doctorService: DoctorService) {}
+  constructor(
+    private readonly doctorService: DoctorService,
+  ) {}
 
   @Post()
-  async create(@Body() createDoctorDto: any) {
-    return await this.doctorService.create(createDoctorDto);
+  create(@Body() createDoctorDto: CreateDoctorDto) {
+    return this.doctorService.create(createDoctorDto);
   }
 
   @Get()
-  async findAll() {
-    return await this.doctorService.findAll();
+  findAll() {
+    return this.doctorService.findAll();
   }
 
   @Get(':id')
-  async findOne(@Param('id') id: string) {
-    return await this.doctorService.findOne(+id);
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.doctorService.findOne(id);
   }
 
   @Patch(':id')
-  async update(@Param('id') id: string, @Body() updateData: any) {
-    return await this.doctorService.update(+id, updateData);
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateData: UpdateDoctorDto,
+  ) {
+    return this.doctorService.update(id, updateData);
   }
 
   @Delete(':id')
-  async remove(@Param('id') id: string) {
-    return await this.doctorService.remove(+id);
+  remove(
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.doctorService.remove(id);
   }
 }

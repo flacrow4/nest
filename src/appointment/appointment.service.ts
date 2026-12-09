@@ -9,8 +9,7 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, Not, FindOptionsWhere } from 'typeorm';
-
+import { Repository, FindOptionsWhere } from 'typeorm';
 import { Appointment } from './appointment.entity.js';
 import { AppointmentStatus } from './appointment-status.enum.js';
 

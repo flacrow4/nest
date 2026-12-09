@@ -19,7 +19,7 @@ import {
 import { promisify } from 'node:util';
 
 import { AdminUser } from '../admin_user/admin_user.entity.js';
-import { JwtPayload } from './auth.interfaces.js';
+import type { JwtPayload } from './auth.interfaces.js';
 
 const scrypt = promisify(scryptCallback);
 
@@ -54,7 +54,12 @@ export class AuthService {
       return false;
     }
 
-    const actualHash = (await scrypt(password, salt, 64)) as Buffer;
+    const actualHash = (await scrypt(
+      password,
+      salt,
+      64,
+    )) as Buffer;
+
     const expectedHash = Buffer.from(hash, 'hex');
 
     return (
@@ -87,7 +92,10 @@ export class AuthService {
 
     const unsignedToken = `${header}.${encodedPayload}`;
 
-    const signature = createHmac('sha256', this.getJwtSecret())
+    const signature = createHmac(
+      'sha256',
+      this.getJwtSecret(),
+    )
       .update(unsignedToken)
       .digest('base64url');
 
@@ -99,7 +107,9 @@ export class AuthService {
       const parts = token.split('.');
 
       if (parts.length !== 3) {
-        throw new UnauthorizedException('Некорректный токен');
+        throw new UnauthorizedException(
+          'Некорректный токен',
+        );
       }
 
       const [header, payload, signature] = parts;
@@ -108,8 +118,13 @@ export class AuthService {
         Buffer.from(header, 'base64url').toString('utf8'),
       );
 
-      if (parsedHeader.alg !== 'HS256' || parsedHeader.typ !== 'JWT') {
-        throw new UnauthorizedException('Недопустимый алгоритм токена');
+      if (
+        parsedHeader.alg !== 'HS256' ||
+        parsedHeader.typ !== 'JWT'
+      ) {
+        throw new UnauthorizedException(
+          'Недопустимый алгоритм токена',
+        );
       }
 
       const unsignedToken = `${header}.${payload}`;
@@ -121,13 +136,21 @@ export class AuthService {
         .update(unsignedToken)
         .digest();
 
-      const actualSignature = Buffer.from(signature, 'base64url');
+      const actualSignature = Buffer.from(
+        signature,
+        'base64url',
+      );
 
       if (
         expectedSignature.length !== actualSignature.length ||
-        !timingSafeEqual(expectedSignature, actualSignature)
+        !timingSafeEqual(
+          expectedSignature,
+          actualSignature,
+        )
       ) {
-        throw new UnauthorizedException('Недействительная подпись токена');
+        throw new UnauthorizedException(
+          'Недействительная подпись токена',
+        );
       }
 
       const decoded = JSON.parse(
@@ -142,13 +165,17 @@ export class AuthService {
         !Number.isInteger(decoded.exp) ||
         decoded.exp <= Math.floor(Date.now() / 1000)
       ) {
-        throw new UnauthorizedException('Токен истёк или некорректен');
+        throw new UnauthorizedException(
+          'Токен истёк или некорректен',
+        );
       }
 
       this.removeExpiredTokens();
 
       if (this.revokedTokens.has(decoded.jti)) {
-        throw new UnauthorizedException('Токен отозван');
+        throw new UnauthorizedException(
+          'Токен отозван',
+        );
       }
 
       return decoded;
@@ -157,22 +184,52 @@ export class AuthService {
         throw error;
       }
 
-      throw new UnauthorizedException('Недействительный токен');
+      throw new UnauthorizedException(
+        'Недействительный токен',
+      );
     }
+  }
+
+  async validateAccessToken(
+    token: string,
+  ): Promise<JwtPayload> {
+    const payload = this.verifyAccessToken(token);
+
+    const admin = await this.adminUserRepository.findOne({
+      where: {
+        id: payload.sub,
+      },
+      select: {
+        id: true,
+        email: true,
+      },
+    });
+
+    if (!admin || admin.email !== payload.email) {
+      throw new UnauthorizedException(
+        'Менеджер не найден или его учётная запись недействительна',
+      );
+    }
+
+    return payload;
   }
 
   async login(data: {
     email: string;
     password: string;
   }) {
-    const email = String(data?.email ?? '').trim().toLowerCase();
+    const email = String(data?.email ?? '')
+      .trim()
+      .toLowerCase();
 
     if (
       !email ||
       typeof data?.password !== 'string' ||
       !data.password
     ) {
-      throw new BadRequestException('Укажите почту и пароль');
+      throw new BadRequestException(
+        'Укажите почту и пароль',
+      );
     }
 
     const admin = await this.adminUserRepository
@@ -183,9 +240,14 @@ export class AuthService {
 
     if (
       !admin ||
-      !(await this.verifyPassword(data.password, admin.password_hash))
+      !(await this.verifyPassword(
+        data.password,
+        admin.password_hash,
+      ))
     ) {
-      throw new UnauthorizedException('Неверная почта или пароль');
+      throw new UnauthorizedException(
+        'Неверная почта или пароль',
+      );
     }
 
     const accessToken = this.createAccessToken(admin);
@@ -206,10 +268,15 @@ export class AuthService {
     };
   }
 
-  logout(token: string): { success: boolean; message: string } {
+  logout(
+    token: string,
+  ): { success: boolean; message: string } {
     const payload = this.verifyAccessToken(token);
 
-    this.revokedTokens.set(payload.jti, payload.exp);
+    this.revokedTokens.set(
+      payload.jti,
+      payload.exp,
+    );
 
     return {
       success: true,
@@ -229,7 +296,9 @@ export class AuthService {
     });
 
     if (!admin) {
-      throw new UnauthorizedException('Менеджер не найден');
+      throw new UnauthorizedException(
+        'Менеджер не найден',
+      );
     }
 
     return {

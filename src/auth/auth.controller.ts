@@ -12,27 +12,28 @@ import {
 
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
+import type { LoginDto } from './dto/login.dto.js';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+  ) {}
 
   @Post('login')
-  login(
-    @Body()
-    data: {
-      email: string;
-      password: string;
-    },
-  ) {
+  login(@Body() data: LoginDto) {
     return this.authService.login(data);
   }
 
   @UseGuards(JwtAuthGuard)
   @Post('logout')
-  logout(@Headers('authorization') authorization: string) {
+  logout(
+    @Headers('authorization') authorization: string,
+  ) {
     if (!authorization?.startsWith('Bearer ')) {
-      throw new UnauthorizedException('Токен не передан');
+      throw new UnauthorizedException(
+        'Токен не передан',
+      );
     }
 
     const token = authorization.slice(7).trim();
@@ -42,7 +43,11 @@ export class AuthController {
 
   @UseGuards(JwtAuthGuard)
   @Get('me')
-  getMe(@Req() request: { user: { id: number } }) {
-    return this.authService.getCurrentAdmin(request.user.id);
+  getMe(
+    @Req() request: { user: { id: number } },
+  ) {
+    return this.authService.getCurrentAdmin(
+      request.user.id,
+    );
   }
 }
