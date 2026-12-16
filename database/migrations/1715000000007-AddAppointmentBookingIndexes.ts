@@ -2,7 +2,6 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class AddAppointmentBookingIndexes1715000000007 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // Cancelled appointments remain in history but do not reserve a time slot.
     await queryRunner.query(`
       CREATE UNIQUE INDEX "IDX_appointment_doctor_active_slot"
       ON "appointment" ("doctor_id", "visit_at")
@@ -17,7 +16,6 @@ export class AddAppointmentBookingIndexes1715000000007 implements MigrationInter
       CREATE UNIQUE INDEX "IDX_schedule_doctor_slot"
       ON "schedule" ("doctor_id", "work_schedule")
     `);
-    // Keep manager attribution intact: managers referenced by appointments cannot be deleted.
     const foreignKeys = await queryRunner.query(`
       SELECT tc.constraint_name
       FROM information_schema.table_constraints tc

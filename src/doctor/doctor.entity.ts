@@ -8,7 +8,6 @@ export class Doctor {
   @Column() specialization: string;
   @Column() cabinet: string;
 
-  // НЕТ импорта Schedule и Appointment
   @OneToMany('Schedule', 'doctor')
   schedules: any[];
 

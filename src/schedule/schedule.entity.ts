@@ -6,7 +6,6 @@ export class Schedule {
   @Column() doctor_id: number;
   @Column({ type: 'timestamp' }) work_schedule: Date;
 
-  // НЕТ импорта Doctor
   @ManyToOne('Doctor', 'schedules')
   @JoinColumn({ name: 'doctor_id' })
   doctor: any;

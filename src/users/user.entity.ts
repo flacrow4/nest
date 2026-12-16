@@ -10,7 +10,6 @@ export class User {
   @Column({ type: 'varchar', length: 30, nullable: true }) phone: string | null;
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' }) created_at: Date;
 
-  // НЕТ импорта Appointment
   @OneToMany('Appointment', 'patient')
   appointments: any[];
 }

@@ -31,7 +31,7 @@ export class CreateAppointmentTable1715000000003 implements MigrationInterface {
       new TableForeignKey({
         columnNames: ['client_id'],
         referencedColumnNames: ['id'],
-        referencedTableName: 'user', // Ссылаемся на таблицу user
+        referencedTableName: 'user',
         onDelete: 'CASCADE',
       }),
     );

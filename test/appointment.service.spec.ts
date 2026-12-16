@@ -1,4 +1,3 @@
-
 import {
   jest,
   describe,
@@ -93,7 +92,6 @@ describe('AppointmentService', () => {
   let service: AppointmentService;
 
   beforeEach(async () => {
-    // Полностью сбрасываем состояние всех моков.
     mockQueryGetOne.mockReset();
     mockAppointmentRepo.save.mockReset();
     mockAppointmentRepo.findOne.mockReset();

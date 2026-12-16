@@ -1,4 +1,3 @@
-
 import {
   Injectable,
   BadRequestException,
@@ -218,9 +217,6 @@ export class AdminUserService {
     }
 
     try {
-      // Не загружаем связанные приёмы.
-      // Удаление менеджера не должно удалять сами приёмы
-      // или запрещаться из-за их наличия.
       const result = await this.repo.delete(id);
 
       if (!result.affected) {

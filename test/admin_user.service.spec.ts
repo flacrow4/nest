@@ -122,7 +122,6 @@ describe('AdminUserService', () => {
     expect(result.success).toBe(true);
     expect(repo.delete).toHaveBeenCalledWith(1);
 
-    // Приёмы не загружаются и не проверяются.
     expect(repo.findOne).not.toHaveBeenCalled();
   });
 

@@ -1,4 +1,3 @@
-# Этап 1: Сборка (builder)
 FROM node:20-alpine AS builder
 
 WORKDIR /app
@@ -9,7 +8,6 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# Этап 2: Продакшен (production)
 FROM node:20-alpine
 
 WORKDIR /app

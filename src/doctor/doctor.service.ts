@@ -1,4 +1,3 @@
-
 import {
   HttpException,
   Injectable,
@@ -199,7 +198,6 @@ export class DoctorService {
 
     this.validateData(nextData);
 
-    // Обновляем только разрешённые поля.
     doctor.firstname = nextData.firstname.trim();
     doctor.lastname = nextData.lastname.trim();
     doctor.specialization = nextData.specialization.trim();

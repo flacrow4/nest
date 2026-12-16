@@ -4,7 +4,6 @@ export class AddUniqueIdentityAndAdminCredentials1715000000008
   implements MigrationInterface
 {
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // Guard: нечисловые кабинеты сломают cabinet::bigint ниже
     const invalidCabinets = await queryRunner.query(`
       SELECT cabinet FROM doctor WHERE cabinet !~ '^[0-9]+$' LIMIT 1
     `);
@@ -14,7 +13,6 @@ export class AddUniqueIdentityAndAdminCredentials1715000000008
       );
     }
 
-    // Fail loudly вместо молчаливого удаления/мержа дубликатов
     const duplicates = await queryRunner.query(`
       SELECT 'user.policy' AS field FROM "user" GROUP BY policy HAVING COUNT(*) > 1
       UNION ALL
@@ -33,11 +31,9 @@ export class AddUniqueIdentityAndAdminCredentials1715000000008
       );
     }
 
-    // Колонки admin_user
     await queryRunner.query(`ALTER TABLE admin_user ADD COLUMN email varchar(320)`);
     await queryRunner.query(`ALTER TABLE admin_user ADD COLUMN password_hash varchar(255)`);
 
-    // Уникальные индексы
     await queryRunner.query(`CREATE UNIQUE INDEX "IDX_user_policy_unique" ON "user" (policy)`);
     await queryRunner.query(`
       CREATE UNIQUE INDEX "IDX_user_phone_unique"
@@ -51,7 +47,6 @@ export class AddUniqueIdentityAndAdminCredentials1715000000008
         WHERE email IS NOT NULL
     `);
 
-    // FK: сохраняем историю приёмов (RESTRICT вместо CASCADE)
     const fks = await queryRunner.query(`
       SELECT tc.constraint_name, kcu.column_name
       FROM information_schema.table_constraints tc
