@@ -6,6 +6,7 @@ import { DoctorService } from '../src/doctor/doctor.service.js';
 import { Doctor } from '../src/doctor/doctor.entity.js';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 
+
 const mockDoctorRepo = {
   save: jest.fn<(doctor: Doctor) => Promise<Doctor>>(),
   findOneBy: jest.fn<(criteria: { id: number }) => Promise<Doctor | null>>(),

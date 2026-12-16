@@ -6,6 +6,7 @@ import { UsersService } from '../src/users/users.service.js';
 import { User } from '../src/users/user.entity.js';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 
+
 const mockUserRepo = {
   save: jest.fn<(user: User) => Promise<User>>(),
   findOneBy: jest.fn<(criteria: { id: number }) => Promise<User | null>>(),

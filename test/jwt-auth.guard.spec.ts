@@ -1,5 +1,6 @@
 import { describe, it } from '@jest/globals';
 
+
 // Задача 6. AuthService подменяется моком с validateAccessToken.
 // Нужен фейковый ExecutionContext: switchToHttp().getRequest(), getHandler(), getClass().
 

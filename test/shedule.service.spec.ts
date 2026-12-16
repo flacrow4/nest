@@ -16,6 +16,7 @@ const mockScheduleRepo = {
   create: jest.fn<(data: Partial<Schedule>) => Schedule>(),
 };
 
+
 describe('ScheduleService', () => {
   let service: ScheduleService;
 

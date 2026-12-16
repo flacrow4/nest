@@ -5,6 +5,7 @@ import { describe, it } from '@jest/globals';
 // задаётся в process.env перед тестами и восстанавливается после.
 // Время управляется через jest.useFakeTimers() + jest.setSystemTime(...).
 
+
 describe('AuthService', () => {
   describe('login', () => {
     it('должен выдать токен из трёх частей при верных email и пароле', () => {

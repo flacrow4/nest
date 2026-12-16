@@ -5,6 +5,7 @@ import { describe, it } from '@jest/globals';
 // Глобальный HttpExceptionFilter подключить так же, как в main.ts, иначе формат ошибок будет другим.
 // Запуск: npm run test:e2e.
 
+
 describe('Авторизация и маршруты (e2e)', () => {
   describe('POST /auth/login', () => {
     it('должен вернуть 201 и access_token при верных данных', () => {

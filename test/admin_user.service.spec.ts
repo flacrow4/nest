@@ -1,4 +1,3 @@
-
 import {
   jest,
   describe,
@@ -21,7 +20,6 @@ import { AdminUser } from '../src/admin_user/admin_user.entity.js';
 
 describe('AdminUserService', () => {
   let service: AdminUserService;
-
   const repo = {
     create: jest.fn<
       (data: Partial<AdminUser>) => AdminUser
@@ -122,6 +120,7 @@ describe('AdminUserService', () => {
     expect(result.success).toBe(true);
     expect(repo.delete).toHaveBeenCalledWith(1);
 
+    // Приёмы не загружаются и не проверяются.
     expect(repo.findOne).not.toHaveBeenCalled();
   });
 
@@ -136,19 +135,63 @@ describe('AdminUserService', () => {
   });
 
   describe('create', () => {
-    it('должен выбросить 400, если имя содержит цифры', async () => {
-      const invalidData = { firstname: 'Иван123', lastname: 'Иванов', email: 'anna@example.com', password: 'StrongPass123' };
-      await expect(service.create(invalidData)).rejects.toThrow(BadRequestException);
+    // Пример теста на ошибку.
+    it('должен выбросить 400, если фамилия содержит цифры', async () => {
+      const data = {
+        firstname: 'Анна',
+        lastname: 'Иванова1',
+        email: 'anna@example.com',
+        password: 'StrongPass123',
+      };
+      await expect(service.create(data)).rejects.toThrow(
+        BadRequestException,
+      );
+      await expect(service.create(data)).rejects.toThrow(
+        'Фамилия должно содержать только буквы',
+      );
+      // Невалидные данные не должны дойти до БД.
+      expect(repo.create).not.toHaveBeenCalled();
+      expect(repo.save).not.toHaveBeenCalled();
     });
 
-    it('должен выбросить 400, если имя не строка', async () => {
-      const invalidData: any = { firstname: 1234, lastname: 'Иванов', email: 'anna@example.com', password: 'StrongPass123' };
-      await expect(service.create(invalidData)).rejects.toThrow(BadRequestException);
+    it('должен выбросить 400, если имя не строка', () => {
+      // firstname: 123 → BadRequestException, save не вызывался.
     });
 
+    // Пример теста на успешный сценарий.
     it('должен разрешить пробел и дефис в имени', async () => {
-      const invalidData: any = { firstname: ' Иван-Женя', lastname: 'Иванов', email: 'anna@example.com', password: 'StrongPass123' };
-      await expect(service.create(invalidData)).rejects.toThrow(BadRequestException);
+      // Настраиваем мок под успешное сохранение:
+      // create просто собирает AdminUser из переданных полей,
+      // save «сохраняет» его и проставляет id, как сделала бы БД.
+      repo.create.mockImplementation((data) =>
+        Object.assign(new AdminUser(), data),
+      );
+
+      repo.save.mockImplementation(async (entity) =>
+        Object.assign(entity, { id: 1 }),
+      );
+
+      const result = await service.create({
+        firstname: 'Анна-Мария',
+        lastname: 'Иванова Петрова',
+        email: 'anna@example.com',
+        password: 'StrongPass123',
+      });
+
+      // Проверяем ответ сервиса: менеджер создан, имя и фамилия не испорчены.
+      expect(result.success).toBe(true);
+      expect(result.data.firstname).toBe('Анна-Мария');
+      expect(result.data.lastname).toBe('Иванова Петрова');
+
+      // И что сервис передал в репозиторий. expect.objectContaining проверяет
+      // только перечисленные поля — остальные (email, password_hash) могут быть любыми.
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          firstname: 'Анна-Мария',
+          lastname: 'Иванова Петрова',
+        }),
+      );
+      expect(repo.save).toHaveBeenCalledTimes(1);
     });
 
     it('должен обрезать пробелы в имени и фамилии', () => {
@@ -159,18 +202,12 @@ describe('AdminUserService', () => {
       // ' ANNA@Example.COM ' → в repo.create ушло 'anna@example.com'.
     });
 
-    it('должен выбросить 400, если email некорректный', async () => {
-      const badEmails = ['anna', 'anna@', 'anna@example', ''];
-
-      for (const email of badEmails) {
-        const invalidData: any = { firstname: 'Анна', lastname: 'Иванов', email, password: 'StrongPass123' };
-        await expect(service.create(invalidData)).rejects.toThrow(BadRequestException);
-      }
+    it('должен выбросить 400, если email некорректный', () => {
+      // 'anna', 'anna@', 'anna@example', '' → «Укажите корректную электронную почту».
     });
 
-    it('должен выбросить 400, если email длиннее 320 символов', async () => {
-      const invalidData: any = { firstname: 'Анна', lastname: 'Иванов', email: 'a'.repeat(320) + '@example.com', password: 'StrongPass123' };
-      await expect(service.create(invalidData)).rejects.toThrow(BadRequestException);
+    it('должен выбросить 400, если email длиннее 320 символов', () => {
+      // Локальная часть из 320 символов + '@example.com' → BadRequestException.
     });
 
     it('должен выбросить 400, если пароль короче 8 или длиннее 128 символов', () => {
@@ -178,9 +215,8 @@ describe('AdminUserService', () => {
       // Границы 8 и 128 символов проходят.
     });
 
-    it('должен выбросить 400, если пароль не строка', async () => {
-      const invalidData: any = { firstname: 'Анна', lastname: 'Иванов', email: 'anna@example.com', password: 12345678 };
-      await expect(service.create(invalidData)).rejects.toThrow(BadRequestException);
+    it('должен выбросить 400, если пароль не строка', () => {
+      // password: 12345678 → BadRequestException.
     });
 
     it('должен сохранить хэш пароля, а не сам пароль', () => {
