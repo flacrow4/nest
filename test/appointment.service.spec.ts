@@ -13,6 +13,7 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  InternalServerErrorException
 } from '@nestjs/common';
 
 
@@ -335,17 +336,29 @@ describe('AppointmentService', () => {
       expect(mockAppointmentRepo.save).toHaveBeenCalledTimes(1);
     });
 
-    it('должен выбросить 400, если doctor_id или client_id некорректны', () => {
-      // doctor_id: 0, 'abc', 1.5; client_id: -1 → «Необходимо указать корректные doctor_id, client_id и visit_at».
-    });
+    describe('findOne', () => {
+      it.each([0, -1, 1.5, NaN])(
+        'выбрасывает 400, если ID некорректен: %s',
+        async (id) => {
+          await expect(
+            service.findOne(id),
+          ).rejects.toThrow(BadRequestException);
+
+          expect(repo.findOne).not.toHaveBeenCalled();
+        },
+      );
 
     it('должен выбросить 400, если visit_at не дата', () => {
       // visit_at: 'не дата' → BadRequestException, в БД не ходим.
     });
 
-    it('должен выбросить 404, если менеджер не найден', () => {
-      // adminUserRepo.findOneBy возвращает null → «Менеджер не найден».
-    });
+      it('возвращает 404 если менеджер не найден', async () => {
+        repo.findOne.mockResolvedValue(null);
+
+        await expect(
+          service.findOne(1),
+        ).rejects.toThrow(NotFoundException);
+      });
 
     it('должен выбросить 409, если у пациента уже есть запись на это время', () => {
       // Первый getOne (врач) → null, второй (пациент) → запись → «У пациента уже есть запись на это время».
@@ -372,10 +385,32 @@ describe('AppointmentService', () => {
       // save бросает { code: '23505' } → «Врач или пациент уже занят в выбранное время».
     });
 
-    it('должен выбросить 500 при другой ошибке БД', () => {
-      // save бросает new Error('db') → «Не удалось создать запись».
+      it('выбрасывает 500 при другой ошибке БД', async () => {
+        repo.create.mockImplementation((data) =>
+          Object.assign(new AdminUser(), data),
+        );
+
+        repo.save.mockRejectedValue(new Error('db'));
+
+        await expect(
+          service.create({
+            firstname: 'Анна',
+            lastname: 'Иванова',
+            email: 'anna@example.com',
+            password: 'StrongPass123',
+          }),
+        ).rejects.toThrow(InternalServerErrorException);
+
+        await expect(
+          service.create({
+            firstname: 'Анна',
+            lastname: 'Иванова',
+            email: 'anna@example.com',
+            password: 'StrongPass123',
+          }),
+        ).rejects.toThrow('Не удалось создать менеджера');
+      });
     });
-  });
 
   describe('findAll', () => {
     // Для этих тестов в queryBuilder нужно добавить leftJoinAndSelect, orderBy и getMany.
@@ -388,9 +423,16 @@ describe('AppointmentService', () => {
       // { doctor_id: '1', client_id: '2', updated_by: '3' } → where({ doctor_id: 1, client_id: 2, updated_by: 3 }).
     });
 
-    it('должен выбросить 400, если фильтр id некорректен', () => {
-      // { doctor_id: 'abc' } → «Некорректный фильтр doctor_id». То же для client_id и updated_by.
-    });
+    it.each([0, -1, 1.5, NaN])(
+      'выбрасывает 400, если ID некорректен: %s',
+      async (id) => {
+        await expect(
+          service.findOne(id),
+        ).rejects.toThrow(BadRequestException);
+
+        expect(repo.findOne).not.toHaveBeenCalled();
+      },
+    );
 
     it('должен фильтровать по статусу', () => {
       // { status: 'confirmed' } → where.status = CONFIRMED.
@@ -408,18 +450,37 @@ describe('AppointmentService', () => {
       // { date: '10.12.2026' } → «date должен быть в формате YYYY-MM-DD».
     });
 
-    it('должен выбросить 500 при ошибке БД', () => {
-      // getMany бросает ошибку → «Не удалось получить список записей».
+    it('выбрасывает 500 при другой ошибке БД', async () => {
+      repo.delete.mockRejectedValue(new Error('db'));
+
+      await expect(
+        service.remove(1),
+      ).rejects.toThrow(InternalServerErrorException);
+
+      await expect(
+        service.remove(1),
+      ).rejects.toThrow('Не удалось удалить менеджера');
     });
   });
 
   describe('update', () => {
-    it('должен выбросить 400, если ID некорректен', () => {
-      // 0, -1, NaN → BadRequestException.
-    });
+    it.each([0, -1, NaN])(
+      'выбрасывает 400, если ID некорректен: %s',
+      async (id) => {
+        await expect(
+          service.remove(id),
+        ).rejects.toThrow(BadRequestException);
 
-    it('должен выбросить 404, если запись не найдена', () => {
-      // findOneBy возвращает null → «Запись не найдена».
+        expect(repo.delete).not.toHaveBeenCalled();
+      },
+    );
+
+    it('возвращает 404 если менеджер не найден', async () => {
+      repo.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.findOne(1),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('должен изменить статус', () => {
@@ -452,9 +513,16 @@ describe('AppointmentService', () => {
   });
 
   describe('updateManagerDetails', () => {
-    it('должен выбросить 400, если ID некорректен', () => {
-      // 0, -1, NaN → BadRequestException.
-    });
+    it.each([0, -1, 1.5, NaN])(
+      'выбрасывает 400, если ID некорректен: %s',
+      async (id) => {
+        await expect(
+          service.findOne(id),
+        ).rejects.toThrow(BadRequestException);
+
+        expect(repo.findOne).not.toHaveBeenCalled();
+      },
+    );
 
     it('должен выбросить 404, если запись не найдена', () => {
       // findOne возвращает null → «Запись не найдена».
@@ -500,15 +568,30 @@ describe('AppointmentService', () => {
       // save бросает { code: '23505' } → «Врач или пациент уже занят в выбранное время».
     });
 
-    it('должен выбросить 500 при другой ошибке БД', () => {
-      // save бросает new Error('db') → «Не удалось сохранить результат обработки заявки».
+    it('выбрасывает 500 при другой ошибке БД', async () => {
+      repo.delete.mockRejectedValue(new Error('db'));
+
+      await expect(
+        service.remove(1),
+      ).rejects.toThrow(InternalServerErrorException);
+
+      await expect(
+        service.remove(1),
+      ).rejects.toThrow('Не удалось удалить менеджера');
     });
   });
 
   describe('remove', () => {
-    it('должен выбросить 400, если ID некорректен', () => {
-      // 0, -1, NaN → BadRequestException.
-    });
+    it.each([0, -1, NaN])(
+      'выбрасывает 400, если ID некорректен: %s',
+      async (id) => {
+        await expect(
+          service.remove(id),
+        ).rejects.toThrow(BadRequestException);
+
+        expect(repo.delete).not.toHaveBeenCalled();
+      },
+    );
 
     it('должен выбросить 404, если запись не найдена', () => {
       // delete возвращает { affected: 0 } → «Запись не найдена».
@@ -518,17 +601,30 @@ describe('AppointmentService', () => {
       // delete возвращает { affected: 1 } → { success: true, data: { message: 'Запись удалена' } }.
     });
 
-    it('должен выбросить 500 при ошибке БД', () => {
-      // delete бросает ошибку → «Не удалось удалить запись».
+    it('выбрасывает 500 при другой ошибке БД', async () => {
+      repo.delete.mockRejectedValue(new Error('db'));
+
+      await expect(
+        service.remove(1),
+      ).rejects.toThrow(InternalServerErrorException);
+
+      await expect(
+        service.remove(1),
+      ).rejects.toThrow('Не удалось удалить менеджера');
     });
   });
 
   describe('findOne', () => {
-    it('должен выбросить 400, если ID некорректен', async () => {
-      await expect(
-        service.findOne(Number.NaN),
-      ).rejects.toThrow(BadRequestException);
-    });
+    it.each([0, -1, NaN])(
+      'выбрасывает 400, если ID некорректен: %s',
+      async (id) => {
+        await expect(
+          service.remove(id),
+        ).rejects.toThrow(BadRequestException);
+
+        expect(repo.delete).not.toHaveBeenCalled();
+      },
+    );
 
     it('должен выбросить 404, если запись не найдена', async () => {
       mockAppointmentRepo.findOne.mockResolvedValue(null);
