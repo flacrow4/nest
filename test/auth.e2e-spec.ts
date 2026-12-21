@@ -1,75 +1,234 @@
-import { describe, it } from '@jest/globals';
+import {
+  describe,
+  it,
+  expect,
+  beforeAll,
+  afterAll,
+  beforeEach,
+} from '@jest/globals';
 
-// E2E: приложение поднимается целиком (AppModule), как в test/app.e2e-spec.ts,
-// нужна БД после migration:run и менеджер из seed:admin (задача 2).
-// Глобальный HttpExceptionFilter подключить так же, как в main.ts, иначе формат ошибок будет другим.
-// Запуск: npm run test:e2e.
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import request from 'supertest';
 
+import { AppModule } from '../src/app.module.js';
 
 describe('Авторизация и маршруты (e2e)', () => {
+  let app: INestApplication;
+
+  const manager = {
+    email: 'admin@example.com',
+    password: 'StrongPass123',
+  };
+
+  let accessToken: string;
+
+  beforeAll(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = module.createNestApplication();
+
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(async () => {
+    const res = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send(manager);
+
+    accessToken = res.body?.data?.access_token;
+  });
+
   describe('POST /auth/login', () => {
-    it('должен вернуть 201 и access_token при верных данных', () => {
-      // Тело { email, password } менеджера из seed → data.access_token, token_type 'Bearer'.
+    it('должен вернуть 201 и access_token при верных данных', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send(manager);
+
+      expect(res.status).toBe(201);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.access_token).toBeDefined();
+      expect(res.body.data.token_type).toBe('Bearer');
     });
 
-    it('должен вернуть 401 при неверном пароле', () => {
-      // Ответ { success: false, error: 'Неверная почта или пароль' }.
+    it('должен вернуть 401 при неверном пароле', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: manager.email,
+          password: 'wrong',
+        });
+
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual({
+        success: false,
+        error: 'Неверная почта или пароль',
+      });
     });
 
-    it('должен вернуть 400 при пустом теле', () => {
-      // {} → 400 «Укажите почту и пароль».
+    it('должен вернуть 400 при пустом теле', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({});
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({
+        success: false,
+        error: 'Укажите почту и пароль',
+      });
     });
   });
 
   describe('GET /auth/me', () => {
-    it('должен вернуть текущего менеджера по токену', () => {
-      // Authorization: Bearer <token> → 200, data.email совпадает с email из логина.
+    it('должен вернуть текущего менеджера по токену', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${accessToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.email).toBe(manager.email);
     });
 
-    it('должен вернуть 401 без токена', () => {
-      // Без заголовка → 401 «Необходима авторизация».
+    it('должен вернуть 401 без токена', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/auth/me');
+
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual({
+        success: false,
+        error: 'Необходима авторизация',
+      });
     });
 
-    it('должен вернуть 401 с испорченным токеном', () => {
-      // Поменять один символ в подписи → 401, а не 500.
+    it('должен вернуть 401 с испорченным токеном', async () => {
+      const brokenToken = accessToken.slice(0, -1) + 'x';
+
+      const res = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${brokenToken}`);
+
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
     });
   });
 
   describe('POST /auth/logout', () => {
-    it('должен отозвать токен: после logout /auth/me отвечает 401', () => {
-      // login → logout (200/201) → me с тем же токеном → 401 «Токен отозван».
+    it('должен отозвать токен: после logout /auth/me отвечает 401', async () => {
+      const logoutRes = await request(app.getHttpServer())
+        .post('/auth/logout')
+        .set('Authorization', `Bearer ${accessToken}`);
+
+      expect([200, 201]).toContain(logoutRes.status);
+
+      const meRes = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${accessToken}`);
+
+      expect(meRes.status).toBe(401);
+      expect(meRes.body).toEqual({
+        success: false,
+        error: 'Токен отозван',
+      });
     });
   });
 
   describe('Защищённые маршруты', () => {
-    it('должен вернуть 401 на /admin-users без токена', () => {
-      // GET /admin-users → 401.
+    it('должен вернуть 401 на /admin-users без токена', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/admin-users');
+
+      expect(res.status).toBe(401);
     });
 
-    it('должен вернуть 401 на /appointments без токена', () => {
-      // GET /appointments и POST /appointments → 401.
+    it('должен вернуть 401 на /appointments без токена', async () => {
+      const getRes = await request(app.getHttpServer())
+        .get('/appointments');
+
+      const postRes = await request(app.getHttpServer())
+        .post('/appointments')
+        .send({
+          doctor_id: 1,
+          client_id: 1,
+          visit_at: '2026-01-01T10:00:00.000Z',
+        });
+
+      expect(getRes.status).toBe(401);
+      expect(postRes.status).toBe(401);
     });
 
-    it('должен вернуть 401 на /doctors, /users, /schedules без токена', () => {
-      // После задачи 5 (глобальный guard). Сейчас эти маршруты открыты и отвечают 200.
+    it('должен вернуть 401 на /doctors, /users, /schedules без токена', async () => {
+      for (const path of ['/doctors', '/users', '/schedules']) {
+        const res = await request(app.getHttpServer()).get(path);
+        expect(res.status).toBe(401);
+      }
     });
 
-    it('должен ставить updated_by из токена, а не из тела запроса', () => {
-      // POST /appointments с updated_by: 999 в теле → в ответе updated_by = id менеджера из токена.
+    it('должен ставить updated_by из токена, а не из тела запроса', async () => {
+      const meRes = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${accessToken}`);
+
+      const managerId = meRes.body.data.id;
+
+      const res = await request(app.getHttpServer())
+        .post('/appointments')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          doctor_id: 1,
+          client_id: 1,
+          visit_at: '2026-06-01T10:00:00.000Z',
+          updated_by: 999,
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.data.updated_by).toBe(managerId);
     });
   });
 
   describe('Маршрутизация и формат ошибок', () => {
-    it('должен вернуть 404 на несуществующий маршрут', () => {
-      // GET /unknown → 404, тело { success: false, error }.
+    it('должен вернуть 404 на несуществующий маршрут', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/unknown');
+
+      expect(res.status).toBe(404);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error).toBeDefined();
     });
 
-    it('должен вернуть 400 на нечисловой id врача', () => {
-      // GET /doctors/abc → 400 (ParseIntPipe).
+    it('должен вернуть 400 на нечисловой id врача', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/doctors/abc')
+        .set('Authorization', `Bearer ${accessToken}`);
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
     });
 
-    it('должен вернуть 400 на нечисловой id менеджера', () => {
-      // GET /admin-users/abc с токеном → 400 «ID должен быть положительным числом».
+    it('должен вернуть 400 на нечисловой id менеджера', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/admin-users/abc')
+        .set('Authorization', `Bearer ${accessToken}`);
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({
+        success: false,
+        error: 'ID должен быть положительным числом',
+      });
     });
   });
 });
