@@ -348,10 +348,20 @@ describe('AppointmentService', () => {
         },
       );
 
-    it('должен выбросить 400, если visit_at не дата', () => {
-      // visit_at: 'не дата' → BadRequestException, в БД не ходим.
-    });
+      it('должен выбросить 400, если visit_at не дата', async () => {
+        const dto = {
+          doctor_id: 1,
+          client_id: 1,
+          visit_at: 'не дата',
+        };
 
+        await expect(
+          service.create(dto, 1),
+        ).rejects.toThrow(BadRequestException);
+
+        expect(mockAppointmentRepo.create).not.toHaveBeenCalled();
+        expect(mockAppointmentRepo.save).not.toHaveBeenCalled();
+      });
       it('возвращает 404 если менеджер не найден', async () => {
         repo.findOne.mockResolvedValue(null);
 
@@ -360,46 +370,196 @@ describe('AppointmentService', () => {
         ).rejects.toThrow(NotFoundException);
       });
 
-    it('должен выбросить 409, если у пациента уже есть запись на это время', () => {
-      // Первый getOne (врач) → null, второй (пациент) → запись → «У пациента уже есть запись на это время».
-    });
-
-    it('должен выбросить 409, если кабинет занят другим врачом', () => {
-      // findBy возвращает двух врачей одного кабинета, третий getOne → запись
-      // → «Кабинет занят другим врачом в выбранное время».
-    });
-
-    it('не должен считать занятым слот с отменённой или отклонённой записью', () => {
-      // Проверить, что andWhere вызван с 'status NOT IN' и inactiveStatuses = [CANCELLED, DECLINED].
-    });
-
-    it('должен поставить updated_by из managerId и comment null по умолчанию', () => {
-      // create(..., 7) без comment → в repo.create ушли updated_by: 7, comment: null, status: PENDING.
-    });
-
-    it('должен игнорировать status и updated_by из тела запроса', () => {
-      // В data передать status: 'confirmed', updated_by: 999 → сохранены PENDING и managerId.
-    });
-
-    it('должен выбросить 409, если БД вернула конфликт уникальности', () => {
-      // save бросает { code: '23505' } → «Врач или пациент уже занят в выбранное время».
-    });
-
-      it('выбрасывает 500 при другой ошибке БД', async () => {
-        repo.create.mockImplementation((data) =>
-          Object.assign(new AdminUser(), data),
+      it('должен выбросить 409, если у пациента уже есть запись на это время', async () => {
+        mockDoctorRepo.findOneBy.mockResolvedValue(
+          Object.assign(new Doctor(), { id: 1, cabinet: '101' }),
+        );
+        mockUserRepo.findOneBy.mockResolvedValue(
+          Object.assign(new User(), { id: 1 }),
+        );
+        mockScheduleRepo.findOne.mockResolvedValue(
+          Object.assign(new Schedule(), { id: 1 }),
         );
 
-        repo.save.mockRejectedValue(new Error('db'));
+        mockQueryGetOne
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce(
+            Object.assign(new Appointment(), { id: 99 }),
+          );
 
         await expect(
-          service.create({
-            firstname: 'Анна',
-            lastname: 'Иванова',
-            email: 'anna@example.com',
-            password: 'StrongPass123',
+          service.create(validDto, 1),
+        ).rejects.toThrow(ConflictException);
+      });
+
+      it('должен выбросить 409, если кабинет занят другим врачом', async () => {
+        mockDoctorRepo.findOneBy.mockResolvedValue(
+          Object.assign(new Doctor(), { id: 1, cabinet: '101' }),
+        );
+        mockUserRepo.findOneBy.mockResolvedValue(
+          Object.assign(new User(), { id: 1 }),
+        );
+        mockScheduleRepo.findOne.mockResolvedValue(
+          Object.assign(new Schedule(), { id: 1 }),
+        );
+        mockQueryGetOne
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce(
+            Object.assign(new Appointment(), { id: 99 }),
+          );
+        mockDoctorRepo.findBy.mockResolvedValue([
+          Object.assign(new Doctor(), { id: 1, cabinet: '101' }),
+          Object.assign(new Doctor(), { id: 2, cabinet: '101' }),
+        ]);
+
+        await expect(
+          service.create(validDto, 1),
+        ).rejects.toThrow(ConflictException);
+      });
+
+      it('не должен считать занятым слот с отменённой или отклонённой записью', async () => {
+        mockDoctorRepo.findOneBy.mockResolvedValue(
+          Object.assign(new Doctor(), { id: 1, cabinet: '101' }),
+        );
+        mockUserRepo.findOneBy.mockResolvedValue(
+          Object.assign(new User(), { id: 1 }),
+        );
+        mockScheduleRepo.findOne.mockResolvedValue(
+          Object.assign(new Schedule(), { id: 1 }),
+        );
+
+        mockQueryGetOne.mockResolvedValue(null);
+        mockDoctorRepo.findBy.mockResolvedValue([]);
+
+        mockAppointmentRepo.create.mockImplementation(
+          (data) => Object.assign(new Appointment(), data),
+        );
+        mockAppointmentRepo.save.mockImplementation(
+          async (appointment) =>
+            Object.assign(appointment, { id: 1 }),
+        );
+
+        await service.create(validDto, 1);
+
+        expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+          'appointment.status NOT IN (:...inactiveStatuses)',
+          {
+            inactiveStatuses: [
+              AppointmentStatus.CANCELLED,
+              AppointmentStatus.DECLINED,
+            ],
+          },
+        );
+      });
+
+      it('должен поставить updated_by из managerId и comment null по умолчанию', async () => {
+        mockDoctorRepo.findOneBy.mockResolvedValue(
+          Object.assign(new Doctor(), { id: 1, cabinet: '101' }),
+        );
+        mockUserRepo.findOneBy.mockResolvedValue(
+          Object.assign(new User(), { id: 1 }),
+        );
+        mockScheduleRepo.findOne.mockResolvedValue(
+          Object.assign(new Schedule(), { id: 1 }),
+        );
+        mockQueryGetOne.mockResolvedValue(null);
+        mockDoctorRepo.findBy.mockResolvedValue([]);
+        mockAppointmentRepo.create.mockImplementation(
+          (data) => Object.assign(new Appointment(), data),
+        );
+        mockAppointmentRepo.save.mockImplementation(
+          async (appointment) =>
+            Object.assign(appointment, { id: 1 }),
+        );
+        await service.create(validDto, 7);
+        expect(mockAppointmentRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            updated_by: 7,
+            comment: null,
+            status: AppointmentStatus.PENDING,
           }),
-        ).rejects.toThrow(InternalServerErrorException);
+        );
+      });
+
+      it('должен игнорировать status и updated_by из тела запроса', async () => {
+        mockDoctorRepo.findOneBy.mockResolvedValue(
+          Object.assign(new Doctor(), { id: 1, cabinet: '101' }),
+        );
+        mockUserRepo.findOneBy.mockResolvedValue(
+          Object.assign(new User(), { id: 1 }),
+        );
+        mockScheduleRepo.findOne.mockResolvedValue(
+          Object.assign(new Schedule(), { id: 1 }),
+        );
+        mockQueryGetOne.mockResolvedValue(null);
+        mockDoctorRepo.findBy.mockResolvedValue([]);
+        mockAppointmentRepo.create.mockImplementation(
+          (data) => Object.assign(new Appointment(), data),
+        );
+        mockAppointmentRepo.save.mockImplementation(
+          async (appointment) =>
+            Object.assign(appointment, { id: 1 }),
+        );
+        await service.create(
+          {
+            ...validDto,
+            status: 'confirmed',
+            updated_by: 999,
+          } as any,
+          7,
+        );
+        expect(mockAppointmentRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            status: AppointmentStatus.PENDING,
+            updated_by: 7,
+          }),
+        );
+      });
+
+      it('должен выбросить 409, если БД вернула конфликт уникальности', async () => {
+        mockDoctorRepo.findOneBy.mockResolvedValue(
+          Object.assign(new Doctor(), {
+            id: 1,
+            cabinet: '101',
+          }),
+        );
+
+        mockUserRepo.findOneBy.mockResolvedValue(
+          Object.assign(new User(), {
+            id: 1,
+          }),
+        );
+
+        mockScheduleRepo.findOne.mockResolvedValue(
+          Object.assign(new Schedule(), {
+            id: 1,
+          }),
+        );
+
+        mockQueryGetOne.mockResolvedValue(null);
+        mockDoctorRepo.findBy.mockResolvedValue([]);
+
+        mockAppointmentRepo.create.mockImplementation(
+          (data) => Object.assign(new Appointment(), data),
+        );
+
+        mockAppointmentRepo.save.mockRejectedValue({
+          code: '23505',
+        });
+
+        await expect(
+          service.create(validDto, 1),
+        ).rejects.toThrow(
+          'Врач или пациент уже занят в выбранное время',
+        );
+
+        expect(mockAppointmentRepo.save).toHaveBeenCalledTimes(1);
+      });
+
+      it('выбрасывает 500 при другой ошибке БД', async () => {
+        (repo.create as jest.Mock).mockReturnValue(new AdminUser());
+        (repo.save as jest.Mock).mockRejectedValue(Error('db'));
 
         await expect(
           service.create({
@@ -409,8 +569,9 @@ describe('AppointmentService', () => {
             password: 'StrongPass123',
           }),
         ).rejects.toThrow('Не удалось создать менеджера');
+
+        expect(repo.save).toHaveBeenCalledTimes(1);
       });
-    });
 
   describe('findAll', () => {
     // Для этих тестов в queryBuilder нужно добавить leftJoinAndSelect, orderBy и getMany.
