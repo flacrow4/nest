@@ -1,25 +1,83 @@
-import { describe, it } from '@jest/globals';
+import { describe, it, expect, beforeEach, jest } from '@jest/globals';
+import {
+  ArgumentsHost,
+  NotFoundException,
+  BadRequestException,
+  HttpException,
+} from '@nestjs/common';
+
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
 
-// Сейчас HttpExceptionFilter лежит в src/main.ts, а импорт main.ts запускает bootstrap()
-// и поднимает приложение. Поэтому эти тесты пишутся после задачи 10: фильтр переезжает
-// в src/common/filters/http-exception.filter.ts.
-// Нужен фейковый ArgumentsHost: switchToHttp().getResponse() с моками status() и json().
-
 describe('HttpExceptionFilter', () => {
-  it('должен вернуть статус исключения и тело { success: false, error }', () => {
-    // new NotFoundException('Врач не найден') → status(404), json({ success: false, error: 'Врач не найден' }).
+  let filter: HttpExceptionFilter;
+
+  let mockResponse: {
+    status: ReturnType<typeof jest.fn>;
+    json: ReturnType<typeof jest.fn>;
+  };
+
+  let mockHost: ArgumentsHost;
+
+  beforeEach(() => {
+    filter = new HttpExceptionFilter();
+
+    mockResponse = {
+      status: jest.fn().mockReturnThis(),
+      json: jest.fn(),
+    };
+
+    mockHost = {
+      switchToHttp: () => ({
+        getResponse: () => mockResponse,
+      }),
+    } as unknown as ArgumentsHost;
+  });
+
+  it('должен вернуть статус 404 и сообщение об ошибке', () => {
+    const exception = new NotFoundException('Врач не найден');
+
+    filter.catch(exception, mockHost);
+
+    expect(mockResponse.status).toHaveBeenCalledWith(404);
+    expect(mockResponse.json).toHaveBeenCalledWith({
+      success: false,
+      error: 'Врач не найден',
+    });
   });
 
   it('должен взять первое сообщение, если message — массив', () => {
-    // new BadRequestException(['первая', 'вторая']) → error: 'первая'.
+    const exception = new BadRequestException(['первая', 'вторая']);
+
+    filter.catch(exception, mockHost);
+
+    expect(mockResponse.status).toHaveBeenCalledWith(400);
+    expect(mockResponse.json).toHaveBeenCalledWith({
+      success: false,
+      error: 'первая',
+    });
   });
 
   it('должен вернуть строку, если getResponse() вернул строку', () => {
-    // new HttpException('Текст', 418) → status(418), error: 'Текст'.
+    const exception = new HttpException('Текст', 418);
+
+    filter.catch(exception, mockHost);
+
+    expect(mockResponse.status).toHaveBeenCalledWith(418);
+    expect(mockResponse.json).toHaveBeenCalledWith({
+      success: false,
+      error: 'Текст',
+    });
   });
 
   it('должен подставить «Ошибка», если в ответе нет message', () => {
-    // new HttpException({}, 400) → error: 'Ошибка'.
+    const exception = new HttpException({}, 400);
+
+    filter.catch(exception, mockHost);
+
+    expect(mockResponse.status).toHaveBeenCalledWith(400);
+    expect(mockResponse.json).toHaveBeenCalledWith({
+      success: false,
+      error: 'Ошибка',
+    });
   });
 });
