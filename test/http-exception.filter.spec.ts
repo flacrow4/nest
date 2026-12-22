@@ -1,5 +1,5 @@
 import { describe, it } from '@jest/globals';
-
+import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
 
 // Сейчас HttpExceptionFilter лежит в src/main.ts, а импорт main.ts запускает bootstrap()
 // и поднимает приложение. Поэтому эти тесты пишутся после задачи 10: фильтр переезжает
