@@ -519,7 +519,7 @@ describe('AppointmentService', () => {
 
       expect(queryBuilder.leftJoinAndSelect).toHaveBeenCalledTimes(3);
       expect(queryBuilder.orderBy).toHaveBeenCalledWith(
-        'appointment.visit_at',
+        'a.visit_at',
         'ASC',
       );
       expect(result).toEqual({ success: true, data: appointments });
@@ -576,7 +576,7 @@ describe('AppointmentService', () => {
       await service.findAll({ date: '2026-12-10' } as any);
 
       expect(queryBuilder.andWhere).toHaveBeenCalledWith(
-        expect.stringContaining('appointment.visit_at'),
+        expect.stringContaining('a.visit_at'),
         expect.objectContaining({
           from: new Date('2026-12-10T00:00:00'),
           to: new Date('2026-12-11T00:00:00'),
@@ -624,7 +624,7 @@ describe('AppointmentService', () => {
         id: 1,
         status: AppointmentStatus.PENDING,
       });
-      mockAppointmentRepo.findOne.mockResolvedValue(appointment);
+      mockAppointmentRepo.findOneBy.mockResolvedValue(appointment);
       mockAppointmentRepo.save.mockImplementation(
         async (a) => a,
       );
@@ -643,6 +643,10 @@ describe('AppointmentService', () => {
     });
 
     it('должен выбросить 400, если статус недопустимый', async () => {
+      mockAppointmentRepo.findOneBy.mockResolvedValue(
+        Object.assign(new Appointment(), { id: 1 }),
+      );
+
       await expect(
         service.update(1, { status: 'booked' } as any, 7),
       ).rejects.toThrow('Недопустимый статус записи');
@@ -655,7 +659,7 @@ describe('AppointmentService', () => {
         id: 1,
         comment: 'старый',
       });
-      mockAppointmentRepo.findOne.mockResolvedValue(appointment);
+      mockAppointmentRepo.findOneBy.mockResolvedValue(appointment);
       mockAppointmentRepo.save.mockImplementation(
         async (a) => a,
       );
@@ -668,6 +672,10 @@ describe('AppointmentService', () => {
     });
 
     it('должен выбросить 400, если comment не строка и не null', async () => {
+      mockAppointmentRepo.findOneBy.mockResolvedValue(
+        Object.assign(new Appointment(), { id: 1 }),
+      );
+
       await expect(
         service.update(1, { comment: 123 } as any, 7),
       ).rejects.toThrow('comment должен быть строкой или null');
@@ -677,7 +685,7 @@ describe('AppointmentService', () => {
       const appointment = Object.assign(new Appointment(), {
         id: 1,
       });
-      mockAppointmentRepo.findOne.mockResolvedValue(appointment);
+      mockAppointmentRepo.findOneBy.mockResolvedValue(appointment);
       mockAppointmentRepo.save.mockImplementation(
         async (a) => a,
       );
@@ -694,7 +702,7 @@ describe('AppointmentService', () => {
         doctor_id: 1,
         client_id: 2,
       });
-      mockAppointmentRepo.findOne.mockResolvedValue(appointment);
+      mockAppointmentRepo.findOneBy.mockResolvedValue(appointment);
       mockAppointmentRepo.save.mockImplementation(
         async (a) => a,
       );
@@ -718,7 +726,7 @@ describe('AppointmentService', () => {
       const appointment = Object.assign(new Appointment(), {
         id: 1,
       });
-      mockAppointmentRepo.findOne.mockResolvedValue(appointment);
+      mockAppointmentRepo.findOneBy.mockResolvedValue(appointment);
       mockAppointmentRepo.save.mockRejectedValue(new Error('db'));
 
       await expect(
@@ -728,6 +736,15 @@ describe('AppointmentService', () => {
   });
 
   describe('updateManagerDetails', () => {
+    beforeEach(() => {
+      mockDoctorRepo.findOneBy.mockResolvedValue(
+        Object.assign(new Doctor(), { id: 1, cabinet: '101' }),
+      );
+      mockDoctorRepo.findBy.mockResolvedValue([
+        Object.assign(new Doctor(), { id: 1, cabinet: '101' }),
+      ]);
+    });
+
     it.each([0, -1, 1.5, NaN])(
       'выбрасывает 400, если ID некорректен: %s',
       async (id) => {

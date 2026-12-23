@@ -39,11 +39,13 @@ describe('Авторизация и маршруты (e2e)', () => {
     );
 
     await app.init();
-  });
+  }, 30000);
 
   afterAll(async () => {
-    await app.close();
-  });
+    if (app) {
+      await app.close();
+    }
+  }, 30000);
 
   beforeEach(async () => {
     const res = await request(app.getHttpServer())

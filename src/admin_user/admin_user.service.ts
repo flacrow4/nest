@@ -128,7 +128,12 @@ export class AdminUserService {
 
       return {
         success: true,
-        data: admins,
+        data: admins.map(({ id, firstname, lastname, email }) => ({
+          id,
+          firstname,
+          lastname,
+          email,
+        })),
       };
     } catch {
       throw new InternalServerErrorException(
@@ -160,7 +165,12 @@ export class AdminUserService {
 
     return {
       success: true,
-      data: admin,
+      data: {
+        id: admin.id,
+        firstname: admin.firstname,
+        lastname: admin.lastname,
+        email: admin.email,
+      },
     };
   }
 

@@ -302,7 +302,12 @@ export class AuthService {
 
     return {
       success: true,
-      data: admin,
+      data: {
+        id: admin.id,
+        firstname: admin.firstname,
+        lastname: admin.lastname,
+        email: admin.email,
+      },
     };
   }
 

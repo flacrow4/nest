@@ -5,9 +5,13 @@ import { ScheduleController } from './schedule.controller.js';
 import { Schedule } from './schedule.entity.js';
 import { Doctor } from '../doctor/doctor.entity.js';
 import { Appointment } from '../appointment/appointment.entity.js';
+import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Schedule, Doctor, Appointment])],
+  imports: [
+    TypeOrmModule.forFeature([Schedule, Doctor, Appointment]),
+    AuthModule,
+  ],
   controllers: [ScheduleController],
   providers: [ScheduleService],
   exports: [ScheduleService],

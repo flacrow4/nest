@@ -7,9 +7,11 @@ import {
   Patch,
   Delete,
   ParseIntPipe,
+  UseGuards,
 } from '@nestjs/common';
 
 import { DoctorService } from './doctor.service.js';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 
 interface CreateDoctorDto {
   firstname: string;
@@ -26,6 +28,7 @@ interface UpdateDoctorDto {
 }
 
 @Controller('doctors')
+@UseGuards(JwtAuthGuard)
 export class DoctorController {
   constructor(
     private readonly doctorService: DoctorService,

@@ -133,7 +133,10 @@ describe('AuthService', () => {
 
     jest.clearAllMocks();
 
+    queryBuilder.addSelect.mockReturnThis();
+    queryBuilder.where.mockReturnThis();
     queryBuilder.getOne.mockResolvedValue(admin);
+    repo.createQueryBuilder.mockReturnValue(queryBuilder);
     repo.findOne.mockResolvedValue(admin);
 
     module = await Test.createTestingModule({
@@ -626,7 +629,12 @@ describe('AuthService', () => {
 
       expect(result).toEqual({
         success: true,
-        data: admin,
+        data: {
+          id: admin.id,
+          firstname: admin.firstname,
+          lastname: admin.lastname,
+          email: admin.email,
+        },
       });
 
       expect(result.data).not.toHaveProperty('password_hash');

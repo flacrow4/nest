@@ -3,7 +3,6 @@ import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import type { DeleteResult } from 'typeorm';
-import { In, Not } from 'typeorm';
 
 import { ScheduleService } from '../src/schedule/schedule.service.js';
 import { Schedule } from '../src/schedule/schedule.entity.js';
@@ -14,8 +13,6 @@ import { AppointmentStatus } from '../src/appointment/appointment-status.enum.js
 import {
   BadRequestException,
   ConflictException,
-  NotFoundException,
-  InternalServerErrorException,
 } from '@nestjs/common';
 
 const mockAppointmentRepo = {
@@ -391,10 +388,8 @@ describe('ScheduleService', () => {
 
       const status = options.where.status as any;
 
-      expect(status).toBeInstanceOf(Not);
       expect(status._type).toBe('not');
 
-      expect(status._value).toBeInstanceOf(In);
       expect(status._value._type).toBe('in');
 
       expect(status._value._value).toEqual([

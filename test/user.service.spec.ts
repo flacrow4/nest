@@ -7,8 +7,6 @@ import { UsersService } from '../src/users/users.service.js';
 import { User } from '../src/users/user.entity.js';
 import {
   BadRequestException,
-  NotFoundException,
-  InternalServerErrorException,
 } from '@nestjs/common';
 
 const mockUserRepo = {
