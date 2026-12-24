@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { TypeOrmModule, TypeOrmModuleOptions } from '@nestjs/typeorm';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER } from '@nestjs/core';
-import * as dotenv from 'dotenv';
-import { fileURLToPath } from 'url';
-import { dirname } from 'path';
+
+import { validateEnv } from './config/env.validation.js';
 
 import { UsersModule } from './users/users.module.js';
 import { DoctorModule } from './doctor/doctor.module.js';
@@ -16,31 +16,45 @@ import { Doctor } from './doctor/doctor.entity.js';
 import { Schedule } from './schedule/schedule.entity.js';
 import { Appointment } from './appointment/appointment.entity.js';
 import { AdminUser } from './admin_user/admin_user.entity.js';
+
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-dotenv.config();
 
 @Module({
   imports: [
-    TypeOrmModule.forRoot({
-      type: 'postgres',
-      host: process.env.DATABASE_HOST || 'localhost',
-      port: parseInt(process.env.DATABASE_PORT || '5432', 10),
-      username: process.env.DATABASE_USER || 'user',
-      password: process.env.DATABASE_PASSWORD || 'password',
-      database: process.env.DATABASE_NAME || 'mydb',
-      entities: [User, Doctor, Schedule, Appointment, AdminUser],
-      synchronize: false,
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: validateEnv,
     }),
+
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (
+        configService: ConfigService,
+      ): TypeOrmModuleOptions => ({
+        type: 'postgres',
+        host: configService.getOrThrow<string>('DATABASE_HOST'),
+        port: configService.getOrThrow<number>('DATABASE_PORT'),
+        username: configService.getOrThrow<string>('DATABASE_USER'),
+        password: configService.getOrThrow<string>('DATABASE_PASSWORD'),
+        database: configService.getOrThrow<string>('DATABASE_NAME'),
+        entities: [
+          User,
+          Doctor,
+          Schedule,
+          Appointment,
+          AdminUser,
+        ],
+        synchronize: false,
+      }),
+    }),
+
     UsersModule,
     DoctorModule,
     ScheduleModule,
     AppointmentModule,
     AdminUserModule,
   ],
+
   providers: [
     {
       provide: APP_FILTER,

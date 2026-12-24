@@ -213,6 +213,8 @@ describe('Авторизация и маршруты (e2e)', () => {
           updated_by: 999,
         });
 
+      console.log('APPOINTMENT RESPONSE:', res.status, res.body);
+      expect(res.status).toBe(201);
       expect(res.status).toBe(201);
       expect(res.body.data.updated_by).toBe(managerId);
     });

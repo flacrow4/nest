@@ -1,3 +1,5 @@
+import { ConfigService } from '@nestjs/config';
+
 import {
   Injectable,
   UnauthorizedException,
@@ -29,10 +31,11 @@ export class AuthService {
   constructor(
     @InjectRepository(AdminUser)
     private readonly adminUserRepository: Repository<AdminUser>,
+    private readonly configService: ConfigService,
   ) {}
 
-  private getJwtSecret(): string {
-    const secret = process.env.JWT_SECRET;
+  private getSecret(): string {
+    const secret = this.configService.get<string>('JWT_SECRET');
 
     if (!secret || secret.length < 32) {
       throw new InternalServerErrorException(
@@ -93,7 +96,7 @@ export class AuthService {
 
     const signature = createHmac(
       'sha256',
-      this.getJwtSecret(),
+      this.getSecret(),
     )
       .update(unsignedToken)
       .digest('base64url');
@@ -130,7 +133,7 @@ export class AuthService {
 
       const expectedSignature = createHmac(
         'sha256',
-        this.getJwtSecret(),
+        this.getSecret(),
       )
         .update(unsignedToken)
         .digest();

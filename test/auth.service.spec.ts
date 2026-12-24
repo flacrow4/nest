@@ -16,6 +16,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { ConfigService } from '@nestjs/config';
 
 import { scrypt as scryptCallback, createHmac } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -52,6 +53,16 @@ describe('AuthService', () => {
     addSelect: jest.fn().mockReturnThis(),
     where: jest.fn().mockReturnThis(),
     getOne: jest.fn<() => Promise<AdminUser | null>>(),
+  };
+
+  const configServiceMock = {
+    get: jest.fn((key: string): string | undefined => {
+      if (key === 'JWT_SECRET') {
+        return process.env.JWT_SECRET;
+      }
+
+      return undefined;
+    }),
   };
 
   const repo = {
@@ -133,6 +144,14 @@ describe('AuthService', () => {
 
     jest.clearAllMocks();
 
+    configServiceMock.get.mockImplementation((key: string) => {
+      if (key === 'JWT_SECRET') {
+        return process.env.JWT_SECRET;
+      }
+
+      return undefined;
+    });
+
     queryBuilder.addSelect.mockReturnThis();
     queryBuilder.where.mockReturnThis();
     queryBuilder.getOne.mockResolvedValue(admin);
@@ -145,6 +164,10 @@ describe('AuthService', () => {
         {
           provide: getRepositoryToken(AdminUser),
           useValue: repo,
+        },
+        {
+          provide: ConfigService,
+          useValue: configServiceMock,
         },
       ],
     }).compile();

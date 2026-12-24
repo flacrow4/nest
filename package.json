@@ -14,7 +14,7 @@
     "migration:revert": "npx typeorm-ts-node-esm migration:revert -d database/orm-config.ts",
     "start": "nest start",
     "seed": "node --loader ts-node/esm database/seed.ts",
-    "seed:admin": "node --loader ts-node/esm database/seed.ts",
+    "seed:admin": "node --loader ts-node/esm database/seed-admin.ts",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
+    "@nestjs/config": "^12.1.2",
     "@nestjs/core": "^12.0.1",
     "@nestjs/observe": "^0.3.0",
     "@nestjs/platform-express": "^12.0.1",
@@ -38,7 +39,8 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "typeorm": "^0.3.20",
-    "yargs": "^17.7.3"
+    "yargs": "^17.7.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.0",
@@ -63,7 +65,6 @@
     "ts-loader": "^9.5.2",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
-    "tsx": "^4.23.16",
     "typeorm-ts-node-commonjs": "^0.3.20",
     "typescript": "^6.0.2"
   }
